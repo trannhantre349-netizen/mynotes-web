@@ -1,0 +1,219 @@
+.sp-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 2147483647 !important;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 12vh;
+    animation: sp-fade 0.15s ease-out;
+}
+
+.sp-backdrop.open {
+    display: flex !important;
+}
+
+@keyframes sp-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.sp-panel {
+    width: 92%;
+    max-width: 680px;
+    max-height: 70vh;
+    background: #1a1f1c;
+    border: 1px solid #2a3a32;
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: sp-slide 0.18s ease-out;
+}
+
+@keyframes sp-slide {
+    from { opacity: 0; transform: translateY(-16px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Input */
+.sp-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #2a3a32;
+}
+
+.sp-search-icon {
+    color: #2ed890;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.sp-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #e5e5e5;
+    font-size: 16px;
+    font-family: inherit;
+}
+
+.sp-input::placeholder {
+    color: #667a70;
+}
+
+.sp-esc-badge {
+    background: #2a3a32;
+    color: #8fa89b;
+    border: 1px solid #3a4f45;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-family: monospace;
+    flex-shrink: 0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.sp-esc-badge:hover {
+    background: #3a4f45;
+    color: #2ed890;
+}
+
+/* List */
+.sp-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+    min-height: 100px;
+}
+
+.sp-list::-webkit-scrollbar { width: 8px; }
+.sp-list::-webkit-scrollbar-track { background: transparent; }
+.sp-list::-webkit-scrollbar-thumb {
+    background: #2a3a32;
+    border-radius: 4px;
+}
+.sp-list::-webkit-scrollbar-thumb:hover {
+    background: #3a4f45;
+}
+
+/* Section header */
+.sp-section {
+    padding: 10px 20px 6px;
+    color: #667a70;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Item */
+.sp-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background 0.1s;
+    border-left: 3px solid transparent;
+}
+
+.sp-item:hover,
+.sp-item.active {
+    background: #1f2d25;
+    border-left-color: #2ed890;
+}
+
+.sp-item-icon {
+    font-size: 18px;
+    width: 24px;
+    text-align: center;
+    flex-shrink: 0;
+    color: #8fa89b;
+}
+
+.sp-item-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.sp-item-title {
+    color: #e5e5e5;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sp-item-sub {
+    color: #667a70;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+/* Highlighted match */
+.sp-item-title mark,
+.sp-item-sub mark {
+    background: rgba(46, 216, 144, 0.25);
+    color: #2ed890;
+    padding: 0 2px;
+    border-radius: 2px;
+    font-weight: 600;
+}
+
+/* Empty state */
+.sp-empty {
+    padding: 50px 20px;
+    text-align: center;
+    color: #667a70;
+    font-size: 14px;
+}
+
+.sp-empty-icon {
+    font-size: 40px;
+    margin-bottom: 12px;
+    opacity: 0.4;
+}
+
+/* Footer */
+.sp-footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    border-top: 1px solid #2a3a32;
+    color: #667a70;
+    font-size: 11px;
+}
+
+.sp-footer kbd {
+    background: #2a3a32;
+    border: 1px solid #3a4f45;
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-family: monospace;
+    font-size: 10px;
+    color: #8fa89b;
+}
+
+.sp-footer .sp-footer-right {
+    margin-left: auto;
+    color: #4a5c53;
+}

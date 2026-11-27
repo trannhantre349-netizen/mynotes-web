@@ -1,0 +1,1282 @@
+/* ========================================================
+   BAMBOO WORKSPACE THEME - DARK FOREST & MINT GREEN
+   ======================================================== */
+:root {
+    --bamboo-bg-root: #060908;
+    --bamboo-bg-canvas: #0c1411;
+    --bamboo-bg-sidebar: #080e0c;
+    --bamboo-bg-card: #131c19;
+    --bamboo-bg-hover: #192521;
+    --bamboo-bg-active: #1c2b26;
+
+    --bamboo-border: #1a2722;
+    --bamboo-border-mint: rgba(46, 216, 144, 0.22);
+
+    --bamboo-mint: #2ed890;
+    --bamboo-mint-dark: #1db873;
+    --bamboo-mint-glow: rgba(46, 216, 144, 0.35);
+
+    --bamboo-warm: #ffe2aa;
+    --bamboo-text-bright: #ffffff;
+    --bamboo-text-main: #e5f2ed;
+    --bamboo-text-sub: #8fa69e;
+    --bamboo-text-muted: #556c64;
+}
+
+/* RESET & BASE */
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background-color: var(--bamboo-bg-root);
+    color: var(--bamboo-text-main);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow: hidden;
+}
+
+/* ========================================================
+   1. THANH ĐIỀU HƯỚNG CỬA SỔ & TABS (WINDOW BAR)
+   ======================================================== */
+.notion-window-bar {
+    background-color: var(--bamboo-bg-sidebar) !important;
+    height: 38px;
+    min-height: 38px;
+    border-bottom: 1px solid var(--bamboo-border);
+    padding: 0 10px;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.window-nav-btns i {
+    color: var(--bamboo-text-muted);
+    font-size: 0.88rem;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.window-nav-btns i:hover {
+    background-color: var(--bamboo-bg-hover);
+    color: var(--bamboo-mint);
+}
+
+.notion-tabs-container {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.notion-tabs-container::-webkit-scrollbar { display: none; }
+
+/* TAB CHƯA CHỌN */
+.notion-tabs-container a.notion-tab,
+.notion-tabs-container a.notion-tab:link,
+.notion-tabs-container a.notion-tab:visited {
+    display: inline-flex !important;
+    align-items: center !important;
+    max-width: 180px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px 6px 0 0;
+    background-color: transparent !important;
+    border: 1px solid transparent;
+    color: var(--bamboo-text-sub) !important;
+    text-decoration: none !important;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+    outline: none !important;
+}
+
+.notion-tabs-container a.notion-tab:hover {
+    background-color: var(--bamboo-bg-hover) !important;
+    color: var(--bamboo-text-bright) !important;
+}
+
+/* TAB ĐANG MỞ (ACTIVE) - ĐƯỢC ĐÁNH DẤU BỞI VIỀN MINT */
+.notion-tabs-container a.notion-tab.active {
+    background-color: var(--bamboo-bg-card) !important;
+    border: 1px solid var(--bamboo-border-mint) !important;
+    border-bottom: 2px solid var(--bamboo-mint) !important;
+    color: var(--bamboo-text-bright) !important;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.notion-tabs-container a.notion-tab.active i:first-child {
+    color: var(--bamboo-mint) !important;
+}
+
+.tab-close-icon {
+    font-size: 0.85rem;
+    margin-left: 6px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    color: var(--bamboo-text-muted);
+    opacity: 0.7;
+    cursor: pointer;
+    pointer-events: auto !important;
+}
+.tab-close-icon:hover {
+    opacity: 1;
+    background-color: rgba(255, 95, 86, 0.2);
+    color: #ff5f56 !important;
+}
+
+.btn-add-tab {
+    background: transparent;
+    border: none;
+    color: var(--bamboo-text-muted);
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.btn-add-tab:hover {
+    background-color: var(--bamboo-bg-hover);
+    color: var(--bamboo-mint);
+}
+
+/* ========================================================
+   THU GỌN VÀ MỞ RỘNG SIDEBAR HOÀN TOÀN
+   ======================================================== */
+.notion-app {
+    display: flex !important;
+    width: 100vw !important;
+    height: calc(100vh - 38px) !important;
+    overflow: hidden !important;
+    position: relative !important;
+}
+
+.notion-sidebar {
+    width: 250px !important;
+    min-width: 250px !important;
+    max-width: 250px !important;
+    height: 100% !important;
+    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    overflow: hidden !important;
+}
+
+/* KHI THU GỌN: BIẾN MẤT 100% KHÔNG TÌ VẾT */
+.notion-app.sidebar-collapsed .notion-sidebar {
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 10px 4px;
+}
+
+.workspace-name-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--bamboo-text-bright);
+    cursor: pointer;
+}
+.workspace-name-box i { color: var(--bamboo-mint) !important; }
+
+/* Nút New trang màu xanh Mint glow */
+.sidebar-header button.btn-primary {
+    background: linear-gradient(135deg, var(--bamboo-mint) 0%, var(--bamboo-mint-dark) 100%) !important;
+    border: none !important;
+    color: #071510 !important;
+    font-weight: 700;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px var(--bamboo-mint-glow);
+}
+
+/* Khung tìm kiếm Quick Search Ctrl+K */
+.notion-search-bar {
+    display: flex;
+    align-items: center;
+    background-color: var(--bamboo-bg-card);
+    border: 1px solid var(--bamboo-border);
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: border-color 0.2s;
+}
+.notion-search-bar:hover {
+    border-color: var(--bamboo-mint);
+}
+.shortcut-badge {
+    background: var(--bamboo-bg-root);
+    border: 1px solid var(--bamboo-border);
+    color: var(--bamboo-text-muted);
+    font-size: 0.68rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.sidebar-scroll {
+    flex-grow: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bamboo-border) transparent;
+}
+
+.section-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--bamboo-text-muted);
+    padding: 8px 6px 4px 6px;
+    text-transform: uppercase;
+}
+
+/* HÀNG GHI CHÚ SIDEBAR */
+.sidebar-note-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    border-radius: 6px;
+    margin-bottom: 2px;
+    transition: background-color 0.15s ease;
+}
+.sidebar-note-row:hover {
+    background-color: var(--bamboo-bg-hover) !important;
+}
+.sidebar-note-row.active {
+    background-color: var(--bamboo-bg-active) !important;
+    border-left: 2px solid var(--bamboo-mint);
+}
+
+.sidebar-note-link {
+    color: var(--bamboo-text-sub) !important;
+    text-decoration: none !important;
+    font-size: 0.84rem;
+    display: flex;
+    align-items: center;
+    flex-grow: 1;
+    overflow: hidden;
+}
+.sidebar-note-row.active .sidebar-note-link {
+    color: var(--bamboo-text-bright) !important;
+    font-weight: 600;
+}
+.sidebar-note-row.active .sidebar-note-link i {
+    color: var(--bamboo-mint) !important;
+}
+
+/* NÚT 3 CHẤM (...) TRONG SUỐT HOÀN TOÀN */
+.btn-sidebar-dots {
+    background: transparent !important;
+    border: none !important;
+    color: var(--bamboo-text-muted) !important;
+    padding: 2px 4px !important;
+    font-size: 0.85rem !important;
+    cursor: pointer !important;
+    border-radius: 4px !important;
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+}
+.sidebar-note-row:hover .btn-sidebar-dots {
+    opacity: 1 !important;
+}
+.btn-sidebar-dots:hover {
+    background-color: var(--bamboo-bg-hover) !important;
+    color: var(--bamboo-mint) !important;
+}
+
+/* ========================================================
+   2. KHUNG SOẠN THẢO CHÍNH (CANVAS & CKEDITOR)
+   ======================================================== */
+.notion-canvas {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: var(--bamboo-bg-canvas);
+    position: relative;
+    overflow: hidden;
+}
+
+.notion-topbar {
+    height: 46px;
+    min-height: 46px;
+    border-bottom: 1px solid var(--bamboo-border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--bamboo-bg-canvas);
+}
+
+.notion-editor-scroll {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 28px 60px 80px 60px;
+    background-color: var(--bamboo-bg-canvas);
+}
+
+.notion-title-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--bamboo-text-bright);
+    width: 100%;
+    letter-spacing: -0.5px;
+}
+.notion-title-input::placeholder {
+    color: #273831;
+}
+
+/* META BUTTONS (Add icon, Add cover) */
+.notion-page-meta-actions {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.meta-btn {
+    font-size: 0.82rem;
+    color: var(--bamboo-text-muted);
+    cursor: pointer;
+    transition: color 0.15s;
+}
+.meta-btn:hover {
+    color: var(--bamboo-mint);
+}
+
+/* ========================================================
+   3. THANH CÔNG CỤ CKEDITOR VÀ FIX TRIỆT ĐỂ DROPDOWN TÀNG HÌNH
+   ======================================================== */
+.ck.ck-editor__top {
+    position: relative !important;
+    z-index: 1000 !important; /* Luôn nổi cao hơn hẳn vùng văn bản bên dưới */
+}
+
+.ck.ck-editor__main {
+    position: relative !important;
+    z-index: 1 !important;
+}
+
+.ck.ck-editor__main>.ck-editor__editable {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: var(--bamboo-text-main) !important;
+    font-size: 0.98rem;
+    line-height: 1.7;
+    min-height: 450px;
+}
+
+.ck.ck-toolbar {
+    background-color: #121a16 !important;
+    border: 1px solid #1f3027 !important;
+    border-radius: 8px !important;
+    padding: 3px 6px !important;
+    flex-wrap: wrap !important;
+    position: relative !important;
+    z-index: 1001 !important;
+}
+
+.ck.ck-toolbar .ck-button {
+    color: var(--bamboo-text-sub) !important;
+}
+.ck.ck-toolbar .ck-button:hover,
+.ck.ck-toolbar .ck-button.ck-on {
+    background-color: var(--bamboo-bg-hover) !important;
+    color: var(--bamboo-mint) !important;
+}
+.ck.ck-toolbar .ck-toolbar__separator {
+    background: #23382e !important;
+}
+
+/* KHUNG DROPDOWN PANEL (CỠ CHỮ, BẢNG MÀU, HEADING): NỀN ĐẬM ĐẶC 100%, KHÔNG TRUYỀN XUYÊN THẤU */
+.ck.ck-dropdown__panel,
+.ck.ck-dropdown .ck-dropdown__panel {
+    position: absolute !important;
+    z-index: 10050 !important;
+    background: #0f1713 !important;
+    background-color: #0f1713 !important;
+    border: 1px solid #284235 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 16px 45px rgba(0, 0, 0, 0.95) !important;
+    padding: 6px !important;
+    min-width: 175px !important;
+}
+
+/* DANH SÁCH BÊN TRONG: TỰ CO GIÃN THEO NỘI DUNG, KHÔNG BỊ BÓP NGHẸT 32PX */
+.ck.ck-list,
+.ck.ck-dropdown__panel .ck-list {
+    background: transparent !important;
+    background-color: transparent !important;
+    height: auto !important; /* XÓA BỎ LỖI BÓP NGHẸT 32PX */
+    max-height: 320px !important;
+    overflow-y: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    list-style: none !important;
+}
+
+/* TỪNG DÒNG (LI) VÀ NÚT BÊN TRONG */
+.ck.ck-list__item,
+.ck.ck-dropdown__panel .ck-list__item {
+    height: 34px !important;
+    margin-bottom: 2px !important;
+    background: transparent !important;
+}
+
+.ck.ck-list__item .ck-button,
+.ck.ck-dropdown__panel .ck-list__item .ck-button {
+    height: 34px !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    padding: 0 12px !important;
+    border-radius: 5px !important;
+    background: transparent !important;
+    border: none !important;
+    cursor: pointer !important;
+    transition: background-color 0.12s ease !important;
+}
+
+.ck.ck-list__item .ck-button .ck-button__label,
+.ck.ck-dropdown__panel .ck-list__item .ck-button .ck-button__label {
+    font-size: 13px !important; /* Cố định 13px trong menu để không vỡ dòng */
+    line-height: 1 !important;
+    color: #d1ded9 !important;
+    font-weight: 500 !important;
+}
+
+/* HIỆU ỨNG RÊ CHUỘT / ĐANG CHỌN */
+.ck.ck-list__item .ck-button:hover,
+.ck.ck-dropdown__panel .ck-list__item .ck-button:hover {
+    background-color: #192a21 !important;
+}
+.ck.ck-list__item .ck-button:hover .ck-button__label,
+.ck.ck-dropdown__panel .ck-list__item .ck-button:hover .ck-button__label {
+    color: #2ed890 !important;
+}
+
+.ck.ck-list__item .ck-button.ck-on,
+.ck.ck-dropdown__panel .ck-list__item .ck-button.ck-on {
+    background-color: #1d3629 !important;
+}
+.ck.ck-list__item .ck-button.ck-on .ck-button__label,
+.ck.ck-dropdown__panel .ck-list__item .ck-button.ck-on .ck-button__label {
+    color: #2ed890 !important;
+    font-weight: 700 !important;
+}
+
+/* BẢNG MÀU VÀ INPUT MÀU */
+.ck.ck-color-grid {
+    background-color: #0f1713 !important;
+    padding: 6px !important;
+}
+.ck.ck-color-picker {
+    background-color: #0f1713 !important;
+}
+.ck.ck-input-text {
+    background-color: #080f0c !important;
+    border: 1px solid #1f3027 !important;
+    color: #ffffff !important;
+}
+
+/* BẢNG BIỂU CKEDITOR THEO TÔNG BAMBOO */
+.ck-content table {
+    border-collapse: collapse;
+    margin: 16px 0;
+    width: 100%;
+}
+.ck-content table th {
+    background-color: #101a16 !important;
+    color: var(--bamboo-mint) !important;
+    border: 1px solid var(--bamboo-border) !important;
+    font-weight: 600;
+    padding: 8px 12px;
+}
+.ck-content table td {
+    background-color: var(--bamboo-bg-canvas) !important;
+    color: var(--bamboo-text-main) !important;
+    border: 1px solid var(--bamboo-border) !important;
+    padding: 8px 12px;
+}
+
+/* ========================================================
+   4. ẢNH TRONG EDITOR (kiểu Word) — dùng style gốc của CKEditor
+   (đã bỏ các luật ép ảnh luôn là khối căn giữa rộng 480px, vốn chặn
+    chữ bao quanh ảnh và chặn đổi kích thước)
+   ======================================================== */
+.ck-content .image img,
+.ck-content img.image_resized,
+.ck-content .image-inline img {
+    border-radius: 6px;
+}
+
+/* Ảnh trôi (chữ bao quanh) không được tràn ra ngoài cuối trang */
+.ck-content::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+
+#imageQuickResize, .image-quick-resize { display: none !important; }
+
+/* ========================================================
+   5. MENU TÙY CHỌN 3 CHẤM, MODAL & SIDE PEEK
+   ======================================================== */
+.notion-context-menu,
+.notion-slash-menu,
+.notion-page-options-drawer {
+    background: var(--bamboo-bg-card) !important;
+    border: 1px solid var(--bamboo-border-mint) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8) !important;
+    color: var(--bamboo-text-main);
+    z-index: 1060;
+    padding: 6px;
+}
+
+.ctx-item, .slash-item, .menu-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--bamboo-text-sub);
+    font-size: 0.84rem;
+    transition: background-color 0.12s, color 0.12s;
+}
+.ctx-item:hover, .slash-item:hover, .menu-action-btn:hover {
+    background-color: var(--bamboo-bg-hover);
+    color: var(--bamboo-mint);
+}
+.ctx-divider {
+    border-top: 1px solid var(--bamboo-border);
+    margin: 4px 0;
+}
+
+/* SIDE PEEK DRAWER */
+.notion-side-peek {
+    position: absolute;
+    top: 0;
+    right: -550px;
+    width: 520px;
+    height: 100%;
+    background-color: var(--bamboo-bg-card);
+    border-left: 1px solid var(--bamboo-border-mint);
+    box-shadow: -8px 0 30px rgba(0, 0, 0, 0.7);
+    z-index: 1040;
+    transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+}
+.notion-side-peek.open {
+    right: 0;
+}
+
+/* NÚT THAO TÁC FORM (BUTTONS & INPUTS) */
+.form-control, .form-select {
+    background-color: #0b110f !important;
+    border: 1px solid var(--bamboo-border) !important;
+    color: var(--bamboo-text-main) !important;
+}
+.form-control:focus, .form-select:focus {
+    border-color: var(--bamboo-mint) !important;
+    box-shadow: 0 0 0 2px var(--bamboo-mint-glow) !important;
+}
+
+.btn-outline-secondary {
+    border-color: var(--bamboo-border) !important;
+    color: var(--bamboo-text-sub) !important;
+}
+.btn-outline-secondary:hover {
+    background-color: var(--bamboo-bg-hover) !important;
+    border-color: var(--bamboo-mint) !important;
+    color: var(--bamboo-mint) !important;
+}
+
+/* BADGE HÀNG BẢNG (OPEN SIDE PEEK) */
+.btn-open-badge {
+    background: var(--bamboo-bg-card) !important;
+    border: 1px solid var(--bamboo-border-mint) !important;
+    color: var(--bamboo-mint) !important;
+    font-size: 0.72rem !important;
+    font-weight: 700;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* ========================================================
+   KHUNG SOẠN THẢO + NÚT "LAYOUT OPTIONS" KIỂU WORD
+   ======================================================== */
+.notion-editor-scroll { position: relative !important; }
+.ck-content { position: relative !important; min-height: 480px; }
+
+/* Ảnh đang chọn: viền xanh bamboo + chấm tròn ở góc (giống Word) */
+.ck-content .ck-widget.ck-widget_selected,
+.ck-content .ck-widget.ck-widget_selected:hover {
+    outline-color: #2ed890 !important;
+}
+.ck-content .ck-widget__resizer {
+    outline: 1.5px solid #2ed890 !important;
+}
+.ck-content .ck-widget__resizer__handle {
+    background: #ffffff !important;
+    border: 1.5px solid #2ed890 !important;
+    border-radius: 50% !important;
+}
+.ck-content .ck-widget__resizer__size-view {
+    background: #131c19 !important;
+    color: #2ed890 !important;
+    border: 1px solid #2ed890 !important;
+}
+
+/* Bỏ 2 nút mũi tên "↵" (chèn dòng trước/sau ảnh) — không cần thiết */
+.ck-content .ck-widget__type-around__button {
+    display: none !important;
+}
+
+/* Nút nhỏ cạnh ảnh */
+.bamboo-layout-btn {
+    position: fixed;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    background: #131c19;
+    color: #2ed890;
+    border: 1px solid #2ed890;
+    border-radius: 6px;
+    cursor: pointer;
+    z-index: 1000000;
+    font-size: 1rem;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+    padding: 0;
+}
+.bamboo-layout-btn:hover { background: #1b2923; }
+
+/* Bảng Layout Options */
+.bamboo-layout-panel {
+    position: fixed;
+    display: none;
+    width: 250px;
+    background: #0e1713;
+    border: 1px solid #2ed890;
+    border-radius: 10px;
+    padding: 10px 12px 12px;
+    z-index: 1000001;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 14px rgba(46, 216, 144, 0.25);
+    user-select: none;
+}
+.bamboo-layout-panel.open { display: block; }
+.blp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #e5f2ed;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+}
+.blp-close {
+    background: transparent;
+    border: none;
+    color: #8fa69e;
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+.blp-close:hover { color: #fff; background: #1b2923; }
+.blp-section {
+    background: #1b2923;
+    color: #e5f2ed;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    margin: 6px 0;
+    border-radius: 4px;
+}
+.blp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.blp-opt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 6px 0;
+    cursor: pointer;
+}
+.blp-opt:hover { background: #1b2923; border-color: #2a3d34; }
+.blp-opt.active { background: rgba(46, 216, 144, 0.15); border-color: #2ed890; }
+.blp-opt svg .t { fill: #6f857c; }
+.blp-opt svg .b { fill: #2ed890; }
+.blp-foot {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #1f2f27;
+    color: #8fa69e;
+    font-size: 0.72rem;
+    line-height: 1.4;
+}
+
+/* ẨN TRIỆT ĐỂ THANH CÔNG CỤ CŨ VÀ THANH CĂN LỀ */
+.ck-image-toolbar, .ck.ck-balloon-panel, .bamboo-img-toolbar, #imageQuickResize, .image-quick-resize {
+    display: none !important;
+}
+
+/* POPUP CHỌN BIỂU TƯỢNG (ADD ICON) & KHUNG BÌNH LUẬN (ADD COMMENT) */
+.bamboo-icon-picker {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    background: #131c19;
+    border: 1px solid #2ed890;
+    border-radius: 10px;
+    padding: 12px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+    z-index: 1050;
+    width: 280px;
+    display: none;
+}
+.icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+}
+.icon-picker-item {
+    font-size: 1.35rem;
+    text-align: center;
+    padding: 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+.icon-picker-item:hover { background: #1f3028; transform: scale(1.2); }
+
+.bamboo-page-comment-box {
+    background: #0d1613;
+    border: 1px solid #1a2923;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+    display: none;
+}
+
+/* ========================================================
+   GIỚI HẠN CHIỀU CAO ẢNH BÌA CHUẨN NOTION
+   ======================================================== */
+.notion-cover-wrapper,
+.cover-wrapper,
+.notion-cover-container,
+div[class*="cover-wrapper"] {
+    width: 100% !important;
+    height: 200px !important;
+    max-height: 200px !important;
+    overflow: hidden !important;
+    position: relative !important;
+    margin-bottom: 20px !important;
+    border-radius: 0 0 8px 8px !important;
+}
+
+.notion-cover-wrapper img,
+.cover-wrapper img,
+.notion-cover-container img,
+div[class*="cover-wrapper"] img {
+    width: 100% !important;
+    height: 200px !important;
+    max-height: 200px !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    display: block !important;
+}
+
+/* ========================================================
+   NÚT OPEN CỐ ĐỊNH, CHỐNG CHỚP NHÁY
+   ======================================================== */
+.bamboo-table-open-btn {
+    position: fixed;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    background: #1b2923;
+    color: #2ed890;
+    border: 1px solid #2ed890;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    cursor: pointer;
+    z-index: 998;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
+    user-select: none;
+    pointer-events: auto;
+}
+.bamboo-table-open-btn:hover {
+    background: #2ed890;
+    color: #060908;
+}
+
+/* ========================================================
+   KÉO CỘT BẢNG (VẠCH KẺ HƯỚNG DẪN MÀU XANH)
+   ======================================================== */
+.bamboo-col-resize-line {
+    position: fixed;
+    top: 0;
+    width: 2px;
+    height: 100vh;
+    background-color: #2ed890;
+    box-shadow: 0 0 8px rgba(46, 216, 144, 0.8);
+    z-index: 1000000;
+    display: none;
+    pointer-events: none;
+}
+
+/* CẤU HÌNH BẢNG KÉO CỘT TỰ DO (TABLE-LAYOUT: FIXED) */
+.ck-content figure.table {
+    overflow-x: auto !important;
+    max-width: 100% !important;
+}
+
+.ck-content figure.table table {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+}
+
+.ck-content figure.table table td,
+.ck-content figure.table table th {
+    position: relative !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    word-break: break-all !important;
+    overflow-wrap: anywhere !important;
+    box-sizing: border-box !important;
+}
+
+/* ========================================================
+   NGĂN KÉO SIDE PEEK
+   ======================================================== */
+.notion-side-peek-drawer {
+    position: fixed;
+    top: 42px;
+    right: 0;
+    width: 640px;
+    height: calc(100vh - 42px);
+    background: #0d1412;
+    border-left: 1px solid #1c2b26;
+    box-shadow: -15px 0 50px rgba(0, 0, 0, 0.95);
+    z-index: 1050;
+    display: none;
+    flex-direction: column;
+    transform: translateX(110%);
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), width 0.2s ease;
+}
+
+.notion-side-peek-drawer.is-open {
+    display: flex !important;
+    transform: translateX(0) !important;
+}
+
+.notion-side-peek-drawer.is-expanded {
+    width: 880px;
+}
+
+.side-peek-header {
+    padding: 10px 18px;
+    border-bottom: 1px solid #1a2722;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    background: #090e0d;
+}
+
+.side-peek-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+}
+
+/* KHUNG BẢNG CÁC DÒNG THUỘC TÍNH VUÔNG VẮN */
+.side-peek-props-table {
+    border: 1px solid #20352c;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0e1714;
+    margin-bottom: 24px;
+}
+
+.side-peek-prop-row {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    border-bottom: 1px solid #1a2c24;
+    align-items: center;
+}
+
+.side-peek-prop-row:last-child {
+    border-bottom: none;
+}
+
+.side-peek-prop-label {
+    padding: 10px 14px;
+    background: #111a17;
+    color: #8fa89e;
+    font-size: 0.83rem;
+    font-weight: 600;
+    border-right: 1px solid #1a2c24;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.side-peek-prop-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #e5f2ed;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    outline: none;
+    resize: none;
+    overflow-y: hidden;
+    line-height: 1.5;
+    font-family: inherit;
+    transition: background 0.12s ease;
+}
+
+.side-peek-prop-input:focus {
+    background: #172620;
+    border-radius: 4px;
+}
+
+.side-peek-comment-item {
+    background: #121c19;
+    border: 1px solid #1d2e27;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+}
+
+/* ========================================================
+   NÚT CHỌN KIỂU CHỮ TRỰC TIẾP
+   ======================================================== */
+.btn-font-pill {
+    padding: 3px 10px !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    color: #8fa69e !important;
+    border: none !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.btn-font-pill:hover {
+    color: #2ed890 !important;
+    background: #172620 !important;
+}
+
+.btn-font-pill.active {
+    color: #060908 !important;
+    background: #2ed890 !important;
+    font-weight: 700 !important;
+}
+
+/* ========================================================
+   CẤU HÌNH ẢNH NỀN TOÀN BỘ TRANG (WALLPAPER) - V2
+   ======================================================== */
+#editorScrollArea.has-custom-bg {
+    position: relative !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: fixed !important;
+}
+
+/* LỚP PHỦ TỐI + BLUR NHẸ ĐỂ CHỮ LUÔN RÕ */
+#editorScrollArea.has-custom-bg::before {
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    background: rgba(6, 10, 8, var(--bg-overlay-opacity, 0.75)) !important;
+    backdrop-filter: blur(2px) saturate(0.8) !important;
+    -webkit-backdrop-filter: blur(2px) saturate(0.8) !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+}
+
+#editorScrollArea.has-custom-bg > * {
+    position: relative !important;
+    z-index: 1 !important;
+}
+
+/* ★ TEXT-SHADOW CHO CHỮ KHI CÓ ẢNH NỀN ★ */
+#editorScrollArea.has-custom-bg .notion-title-input,
+#editorScrollArea.has-custom-bg .ck-content,
+#editorScrollArea.has-custom-bg .ck-editor__editable,
+#editorScrollArea.has-custom-bg .ck.ck-toolbar,
+#editorScrollArea.has-custom-bg .notion-page-meta-actions,
+#editorScrollArea.has-custom-bg .btn-font-pill {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Input title khi có nền: thêm viền đen mờ */
+#editorScrollArea.has-custom-bg .notion-title-input {
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Ô nhập liệu trong CKEditor khi có nền: nền mờ nhẹ */
+#editorScrollArea.has-custom-bg .ck.ck-toolbar {
+    background-color: rgba(18, 26, 22, 0.85) !important;
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+}
+
+#editorScrollArea.has-custom-bg .ck.ck-editor__main > .ck-editor__editable {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* ========================================================
+   GIAO DIỆN TRANG CHỦ EVERNOTE DASHBOARD
+   ======================================================== */
+.hover-mint:hover {
+    color: #2ed890 !important;
+}
+
+.evernote-dashboard {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.evernote-stat-card {
+    background: #0e1713;
+    border: 1px solid #1a2c23;
+    border-radius: 10px;
+    padding: 16px 20px;
+    transition: all 0.15s ease;
+}
+.evernote-stat-card.hover-card:hover {
+    border-color: #ff5f56;
+    transform: translateY(-2px);
+}
+.stat-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.evernote-note-card {
+    background: #0f1814;
+    border: 1px solid #1c2e25;
+    border-radius: 10px;
+    padding: 14px 16px;
+    height: 145px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.18s ease;
+}
+.evernote-note-card:hover {
+    border-color: #2ed890;
+    background: #14221c;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.note-card-snippet {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.45;
+}
+
+.evernote-scratchpad-card {
+    background: #111a16;
+    border: 1px solid #23382e;
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.evernote-scratchpad-textarea {
+    flex: 1;
+    resize: none;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: #e5f2ed;
+    min-height: 180px;
+}
+.evernote-scratchpad-textarea:focus {
+    background: transparent !important;
+}
+
+/* Đảm bảo chữ to ngoài văn bản soạn thảo hiển thị đúng kích cỡ */
+.ck-content span[style*="font-size"] {
+    line-height: 1.25 !important;
+    display: inline-block !important;
+}
+
+/* ========================================================
+   GIAO DIỆN CHUẨN CHO ĐIỆN THOẠI (MOBILE < 768px)
+   ======================================================== */
+@media (max-width: 768px) {
+    /* 1. MẶC ĐỊNH KHI THU GỌN: Xóa sổ hoàn toàn Sidebar khỏi layout (0px chiếm chỗ) */
+    .notion-app.sidebar-collapsed .notion-sidebar,
+    .notion-sidebar {
+        display: none !important;
+        width: 0 !important;
+        min-width: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+    }
+
+    /* 2. KHI BẤM NÚT MỞ SIDEBAR (nút [ | ] ở góc trên):
+          Sidebar biến thành ngăn kéo nổi đè lên trên (Overlay), không đẩy hay ép khung ghi chú */
+    .notion-app:not(.sidebar-collapsed) .notion-sidebar {
+        display: flex !important;
+        position: fixed !important;
+        top: 38px !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 280px !important;
+        min-width: 280px !important;
+        max-width: 85vw !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        z-index: 9999 !important;
+        background-color: var(--bamboo-bg-sidebar, #080e0c) !important;
+        box-shadow: 10px 0 35px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    /* 3. KHUNG GHI CHÚ CHÍNH: Chiếm trọn 100% bề ngang màn hình điện thoại */
+    .notion-canvas {
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+
+    /* 4. VÙNG SOẠN THẢO: Thu hẹp khoảng lề lãng phí 120px về 14px để nội dung bung rộng thoải mái */
+    .notion-editor-scroll {
+        padding: 16px 14px 60px 14px !important;
+    }
+
+    /* Căn chỉnh kích thước tiêu đề vừa mắt trên điện thoại */
+    .notion-title-input {
+        font-size: 1.5rem !important;
+    }
+
+    /* 5. DÀN NÚT CHỌN FONT & CÔNG CỤ TOOLBAR: Xếp thành 1 hàng ngang, vuốt ngón tay mượt mà */
+    .font-picker-group,
+    .ck-toolbar {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+/* 1. THANH TÁC VỤ TRÊN CÙNG: Vừa khít màn hình 400px, không bị mất nút Share */
+    .notion-topbar {
+        padding: 0 8px !important;
+        gap: 4px !important;
+    }
+
+    .notion-topbar .btn,
+    .notion-topbar button,
+    .notion-topbar a {
+        padding: 4px 7px !important;
+        font-size: 0.75rem !important;
+        white-space: nowrap !important;
+    }
+
+    /* 2. DÀN NÚT CHỌN FONT (Ag Default, Serif...): Gom 1 hàng mỏng, vuốt ngang */
+    .font-picker-group,
+    div[style*="grid-template-columns"] {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
+        padding-bottom: 4px !important;
+    }
+    .font-picker-group::-webkit-scrollbar {
+        display: none !important;
+    }
+
+    /* 3. HỘP CÔNG CỤ SOẠN THẢO: Gom 4 tầng thành 1 hàng duy nhất vuốt ngang */
+    .ck.ck-toolbar,
+    .ck-toolbar__items,
+    [class*="toolbar"],
+    div[class*="editor-toolbar"] {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
+        max-width: 100% !important;
+        padding: 4px !important;
+    }
+
+    .ck-toolbar__items::-webkit-scrollbar,
+    [class*="toolbar"]::-webkit-scrollbar {
+        display: none !important;
+    }
+
+    /* Thu nhỏ kích thước các icon/nút công cụ cho vừa vặn ngón tay trên điện thoại */
+    .ck.ck-toolbar .ck-button,
+    [class*="toolbar"] button,
+    [class*="toolbar"] .btn {
+        min-width: 32px !important;
+        height: 32px !important;
+        padding: 2px 5px !important;
+        font-size: 0.82rem !important;
+        flex-shrink: 0 !important;
+    }
+
+    .ck.ck-toolbar .ck-dropdown,
+    [class*="toolbar"] .dropdown {
+        flex-shrink: 0 !important;
+    }
+
+}

@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Notes | Đăng nhập</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            background-color: #060908;
+            color: #d1deda;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            transition: background-color 0.4s ease;
+        }
+
+        body.is-on {
+            background-color: #0b1310;
+        }
+
+        .leaves-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .leaf {
+            position: absolute;
+            top: -12%;
+            animation: leafFall 11s ease-in-out infinite;
+            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+            opacity: 0;
+        }
+
+        .leaf svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        @keyframes leafFall {
+            0% { transform: translateY(0) rotate(0deg) translateX(0) scale(0.9); opacity: 0; }
+            15% { opacity: 0.85; }
+            50% { transform: translateY(52vh) rotate(190deg) translateX(55px) scale(1); opacity: 0.9; }
+            85% { opacity: 0.75; }
+            100% { transform: translateY(108vh) rotate(380deg) translateX(-45px) scale(0.85); opacity: 0; }
+        }
+
+        .leaf:nth-child(1)  { left: 4%;  width: 24px; height: 38px; animation-delay: 0.3s; animation-duration: 9.5s; }
+        .leaf:nth-child(2)  { left: 12%; width: 28px; height: 42px; animation-delay: 3.2s; animation-duration: 12s; }
+        .leaf:nth-child(3)  { left: 22%; width: 20px; height: 32px; animation-delay: 1.5s; animation-duration: 8.8s; }
+        .leaf:nth-child(4)  { left: 32%; width: 26px; height: 40px; animation-delay: 5.4s; animation-duration: 10.5s; }
+        .leaf:nth-child(5)  { left: 44%; width: 22px; height: 34px; animation-delay: 0.8s; animation-duration: 11.2s; }
+        .leaf:nth-child(6)  { left: 54%; width: 30px; height: 44px; animation-delay: 4.1s; animation-duration: 9.8s; }
+        .leaf:nth-child(7)  { left: 63%; width: 20px; height: 30px; animation-delay: 2.3s; animation-duration: 13s; }
+        .leaf:nth-child(8)  { left: 73%; width: 25px; height: 38px; animation-delay: 6.0s; animation-duration: 10.2s; }
+        .leaf:nth-child(9)  { left: 83%; width: 27px; height: 40px; animation-delay: 1.9s; animation-duration: 11.8s; }
+        .leaf:nth-child(10) { left: 93%; width: 22px; height: 35px; animation-delay: 3.7s; animation-duration: 9.2s; }
+        .leaf:nth-child(11) { left: 18%; width: 24px; height: 36px; animation-delay: 7.2s; animation-duration: 10.8s; }
+        .leaf:nth-child(12) { left: 48%; width: 26px; height: 38px; animation-delay: 8.5s; animation-duration: 12.5s; }
+        .leaf:nth-child(13) { left: 68%; width: 22px; height: 32px; animation-delay: 6.8s; animation-duration: 8.5s; }
+        .leaf:nth-child(14) { left: 88%; width: 28px; height: 42px; animation-delay: 9.1s; animation-duration: 11.5s; }
+
+        .firefly {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #2ed890;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #2ed890, 0 0 20px #2ed890;
+            animation: fireflyFloat 14s infinite ease-in-out;
+            opacity: 0;
+        }
+        .firefly:nth-child(15) { left: 15%; top: 70%; animation-delay: 1s; animation-duration: 11s; }
+        .firefly:nth-child(16) { left: 28%; top: 40%; animation-delay: 4s; animation-duration: 13s; }
+        .firefly:nth-child(17) { left: 78%; top: 60%; animation-delay: 2s; animation-duration: 10s; }
+        .firefly:nth-child(18) { left: 86%; top: 30%; animation-delay: 5s; animation-duration: 12s; }
+
+        @keyframes fireflyFloat {
+            0%, 100% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+            25% { opacity: 0.9; }
+            50% { transform: translate(30px, -40px) scale(1.1); opacity: 0.3; }
+            75% { transform: translate(-25px, -70px) scale(0.8); opacity: 0.9; }
+        }
+
+        .room-stage {
+            position: relative;
+            width: 100%;
+            max-width: 920px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 65px;
+            padding: 40px 20px;
+            z-index: 5;
+        }
+
+        .lamp-column {
+            position: relative;
+            width: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            z-index: 10;
+        }
+
+        .lamp_light {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 270px;
+            height: 250px;
+            background: radial-gradient(ellipse at top, rgba(255, 222, 160, 0.42) 0%, rgba(255, 222, 160, 0.12) 55%, rgba(0,0,0,0) 80%);
+            clip-path: polygon(32% 0%, 68% 0%, 100% 100%, 0% 100%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.12s ease;
+            z-index: 1;
+        }
+        body.is-on .lamp_light { opacity: 1; }
+
+        .lamp-svg {
+            width: 170px;
+            height: 280px;
+            position: relative;
+            z-index: 2;
+            overflow: visible;
+        }
+
+        .lamp_head {
+            transform-origin: 85px 125px;
+            transform: rotate(-10deg);
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        body.is-on .lamp_head { transform: rotate(0deg); }
+
+        .pull-group { cursor: grab; outline: none; }
+        .pull-group:active { cursor: grabbing; }
+        .pull-rope { stroke: #e0d0b8; stroke-dasharray: 2, 3; stroke-width: 2; }
+        .pull-bead { fill: #2ed890; stroke: #0a110e; stroke-width: 1.5; }
+        .rope-hit { fill: transparent; cursor: grab; }
+        .rope-hit:active { cursor: grabbing; }
+
+        .pull-hint {
+            margin-top: 14px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: #2ed890;
+            text-transform: uppercase;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            opacity: 1;
+            transition: opacity 0.25s ease;
+            animation: pulseHint 2.2s infinite ease-in-out;
+        }
+        body.is-on .pull-hint { opacity: 0; pointer-events: none; }
+
+        @keyframes pulseHint {
+            0%, 100% { transform: translateY(0); opacity: 0.6; }
+            50% { transform: translateY(3px); opacity: 1; color: #2ed890; }
+        }
+
+        .bamboo-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 380px;
+            transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
+        }
+
+        body:not(.is-on) .bamboo-wrapper {
+            opacity: 0.05;
+            filter: grayscale(100%);
+            pointer-events: none;
+            user-select: none;
+            transform: scale(0.98);
+        }
+
+        .chibi-mascot-box {
+            width: 72px;
+            height: 68px;
+            margin: 0 auto -34px auto;
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.85));
+            transition: transform 0.25s ease;
+        }
+        .chibi-mascot-box:hover, body.state-focus-input .chibi-mascot-box {
+            transform: translateY(-3px) scale(1.06);
+        }
+        .chibi-svg { width: 100%; height: 100%; overflow: visible; }
+
+        .bamboo-card {
+            background: rgba(19, 28, 25, 0.92);
+            border: 1px solid rgba(46, 216, 144, 0.18);
+            border-radius: 20px;
+            padding: 48px 28px 30px 28px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .bamboo-brand {
+            color: #2ed890;
+            font-size: 1.65rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: -0.5px;
+            margin-bottom: 2px;
+        }
+
+        .bamboo-sub {
+            text-align: center;
+            font-size: 0.78rem;
+            color: #637d74;
+            margin-bottom: 22px;
+        }
+
+        .error-banner {
+            background: rgba(235, 87, 87, 0.15);
+            border: 1px solid rgba(235, 87, 87, 0.3);
+            color: #ff8a8a;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.82rem;
+            margin-bottom: 14px;
+            text-align: center;
+            display: none;
+        }
+
+        .bamboo-label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #8fa69e;
+            margin-bottom: 6px;
+        }
+
+        .bamboo-input-box { position: relative; margin-bottom: 15px; }
+
+        .bamboo-input {
+            width: 100%;
+            height: 42px;
+            background: #0b110f;
+            border: 1px solid #1c2924;
+            border-radius: 8px;
+            color: #e5f2ed;
+            padding: 0 14px;
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .bamboo-input:focus {
+            border-color: #2ed890;
+            box-shadow: 0 0 0 3px rgba(46, 216, 144, 0.15);
+        }
+
+        .btn-eye-toggle {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: #556e65;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+        .btn-eye-toggle:hover { color: #2ed890; }
+
+        .bamboo-row-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            margin-bottom: 18px;
+            color: #647d75;
+            position: relative;
+        }
+        .bamboo-check { accent-color: #2ed890; cursor: pointer; margin-right: 6px; }
+        .bamboo-link { color: #7a948c; text-decoration: none; transition: color 0.15s; cursor: pointer; }
+        .bamboo-link:hover { color: #2ed890; }
+
+        .mini-toast-tip {
+            position: absolute;
+            top: 50%;
+            left: calc(100% + 16px);
+            transform: translateY(-50%);
+            background: #14221c;
+            border: 1px solid #2ed890;
+            color: #e5f2ed;
+            font-size: 0.74rem;
+            font-weight: 500;
+            padding: 7px 14px;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), 0 0 16px rgba(46, 216, 144, 0.25);
+            white-space: nowrap;
+            display: none;
+            z-index: 1000;
+        }
+
+        .btn-bamboo-signin {
+            width: 100%;
+            height: 44px;
+            background: linear-gradient(135deg, #2ed890 0%, #1db873 100%);
+            color: #081510;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 18px rgba(46, 216, 144, 0.32);
+            transition: transform 0.1s, box-shadow 0.2s, filter 0.2s;
+        }
+        .btn-bamboo-signin:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 6px 24px rgba(46, 216, 144, 0.48);
+        }
+        .btn-bamboo-signin:active { transform: scale(0.98); }
+
+        .create-acc-footer {
+            text-align: center;
+            font-size: 0.76rem;
+            color: #5b736b;
+            margin-top: 18px;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                height: auto;
+                min-height: 100vh;
+                overflow-y: auto;
+                padding: 16px 12px 36px 12px;
+                display: block;
+            }
+            .room-stage { flex-direction: column; gap: 16px; padding: 10px 0; max-width: 100%; }
+            .lamp-column { width: 150px; transform: scale(0.85); transform-origin: top center; margin-bottom: -20px; }
+            .lamp_light { top: 80px; width: 220px; height: 200px; }
+            .bamboo-wrapper { max-width: 100%; width: 100%; padding: 0 4px; }
+            .bamboo-card { padding: 44px 20px 24px 20px; border-radius: 16px; }
+            .bamboo-brand { font-size: 1.45rem; }
+            .bamboo-input { font-size: 16px !important; height: 44px; }
+            .pull-group, .rope-hit { touch-action: none; }
+            .mini-toast-tip { left: auto; right: 0; top: calc(100% + 8px); transform: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="leaves-container">
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#2ed890"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /><path d="M15,2 Q15,28 17,45" stroke="#ffffff" stroke-width="0.7" fill="none" opacity="0.4"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#1db873"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="leaf"><svg viewBox="0 0 24 24" fill="#ffe2aa"><path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,8 17,8 17,8Z"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#2ed890"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#38ef9f"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /><path d="M15,2 Q15,28 17,45" stroke="#ffffff" stroke-width="0.7" fill="none" opacity="0.4"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 24 24" fill="#ffe2aa"><path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,8 17,8 17,8Z"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#1db873"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#2ed890"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /><path d="M15,2 Q15,28 17,45" stroke="#ffffff" stroke-width="0.7" fill="none" opacity="0.4"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 24 24" fill="#ffe2aa"><path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,8 17,8 17,8Z"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#38ef9f"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#1db873"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#2ed890"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /><path d="M15,2 Q15,28 17,45" stroke="#ffffff" stroke-width="0.7" fill="none" opacity="0.4"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 24 24" fill="#ffe2aa"><path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,8 17,8 17,8Z"/></svg></div>
+        <div class="leaf"><svg viewBox="0 0 30 50" fill="#2ed890"><path d="M15,2 Q28,20 18,48 Q15,35 12,25 Q14,10 15,2 Z" /></svg></div>
+        <div class="firefly"></div>
+        <div class="firefly"></div>
+        <div class="firefly"></div>
+        <div class="firefly"></div>
+    </div>
+
+    <div class="room-stage">
+        <div class="lamp-column">
+            <div class="lamp_light"></div>
+
+            <svg class="lamp-svg" viewBox="0 0 170 280">
+                <g class="lamp_head">
+                    <path d="M 52 42 L 118 42 L 140 125 L 30 125 Z" fill="#ffe2aa" stroke="#251a0d" stroke-width="2.5" rx="3" />
+                    <path d="M 64 86 Q 70 80 76 86" fill="none" stroke="#251a0d" stroke-width="2.2" stroke-linecap="round" />
+                    <path d="M 94 86 Q 100 80 106 86" fill="none" stroke="#251a0d" stroke-width="2.2" stroke-linecap="round" />
+                    <path d="M 80 97 Q 85 104 90 97" fill="#251a0d" stroke="#251a0d" stroke-width="1.8" stroke-linecap="round" />
+                </g>
+
+                <rect x="81" y="125" width="8" height="95" fill="#ffffff" stroke="#251a0d" stroke-width="2.2" rx="2" />
+                <ellipse cx="85" cy="225" rx="36" ry="10" fill="#ffffff" stroke="#251a0d" stroke-width="2.2" />
+
+                <g class="pull-group" id="pullCord">
+                    <line id="cordRope" class="pull-rope" x1="112" y1="125" x2="112" y2="185" />
+                    <ellipse id="cordBead" class="pull-bead" cx="112" cy="190" rx="5" ry="6.5" />
+                    <rect id="ropeHit" class="rope-hit" x="85" y="150" width="60" height="80" />
+                </g>
+            </svg>
+
+            <div class="pull-hint">
+                <i class="bi bi-arrow-down-short fs-6"></i>
+                <span>PULL THE CORD</span>
+            </div>
+        </div>
+
+        <div class="bamboo-wrapper">
+            <div class="chibi-mascot-box">
+                <svg class="chibi-svg" viewBox="0 0 100 95">
+                    <path d="M 23 34 C 20 18, 36 21, 41 31 Z" fill="#141f1b" stroke="#2ed890" stroke-width="2" />
+                    <path d="M 26 30 C 24 22, 33 24, 37 30 Z" fill="#ff8da1" opacity="0.75" />
+                    <path d="M 77 34 C 80 18, 64 21, 59 31 Z" fill="#141f1b" stroke="#2ed890" stroke-width="2" />
+                    <path d="M 74 30 C 76 22, 67 24, 63 30 Z" fill="#ff8da1" opacity="0.75" />
+                    <ellipse cx="50" cy="52" rx="35" ry="30" fill="#131c19" stroke="#2ed890" stroke-width="2.2" />
+                    <path d="M 50 22 Q 50 12 47 7" stroke="#2ed890" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                    <path d="M 47 7 C 54 5, 58 10, 55 16 C 50 15, 48 11, 47 7 Z" fill="#2ed890" />
+                    <path d="M 47 8 C 42 5, 37 9, 41 15 C 45 14, 46 11, 47 8 Z" fill="#1db873" />
+                    <ellipse cx="28" cy="58" rx="6" ry="3.5" fill="#ff708a" opacity="0.5" />
+                    <ellipse cx="72" cy="58" rx="6" ry="3.5" fill="#ff708a" opacity="0.5" />
+                    <ellipse cx="36" cy="50" rx="6.5" ry="7.5" fill="#060a08" />
+                    <circle cx="34.5" cy="47" r="2.8" fill="#ffffff" />
+                    <circle cx="38.5" cy="53" r="1.3" fill="#2ed890" />
+                    <ellipse cx="64" cy="50" rx="6.5" ry="7.5" fill="#060a08" />
+                    <circle cx="62.5" cy="47" r="2.8" fill="#ffffff" />
+                    <circle cx="66.5" cy="53" r="1.3" fill="#2ed890" />
+                    <polygon points="50,54 48.5,52 51.5,52" fill="#2ed890" />
+                    <path d="M 45 57 Q 50 60.5 50 57 Q 50 60.5 55 57" fill="none" stroke="#2ed890" stroke-width="1.8" stroke-linecap="round" />
+                    <ellipse cx="34" cy="79" rx="7" ry="5" fill="#16231e" stroke="#2ed890" stroke-width="1.8" />
+                    <circle cx="34" cy="79" r="2.2" fill="#2ed890" opacity="0.8" />
+                    <ellipse cx="66" cy="79" rx="7" ry="5" fill="#16231e" stroke="#2ed890" stroke-width="1.8" />
+                    <circle cx="66" cy="79" r="2.2" fill="#2ed890" opacity="0.8" />
+                </svg>
+            </div>
+
+            <div class="bamboo-card">
+                <h2 class="bamboo-brand">My Notes</h2>
+                <p class="bamboo-sub">Welcome back. I thought you wouldn't know the way back :)))))) you blind bastard.</p>
+
+                <div class="error-banner" id="errorBox"></div>
+
+                <form id="loginForm">
+                    <label class="bamboo-label">Username</label>
+                    <div class="bamboo-input-box">
+                        <input type="text" id="inputUsername" class="bamboo-input"
+                               placeholder="Nhập tên hiển thị..." value="TNhan" required autocomplete="username" />
+                    </div>
+
+                    <label class="bamboo-label">Password</label>
+                    <div class="bamboo-input-box">
+                        <input type="password" id="inputPassword" class="bamboo-input"
+                               placeholder="Nhập mật khẩu APP_PASSWORD..." required autocomplete="current-password" />
+                        <button type="button" class="btn-eye-toggle" id="btnTogglePass" title="Hiện mật khẩu">
+                            <i class="bi bi-eye" id="eyeIcon"></i>
+                        </button>
+                    </div>
+
+                    <div class="bamboo-row-options">
+                        <label style="cursor: pointer; display: flex; align-items: center;">
+                            <input type="checkbox" id="chkRemember" class="bamboo-check" checked /> Remember me
+                        </label>
+                        <a class="bamboo-link" onclick="toggleForgotTip()">Forgot password?</a>
+                        <div class="mini-toast-tip" id="forgotTip">Dùng mật khẩu biến APP_PASSWORD trên Cloudflare Worker</div>
+                    </div>
+
+                    <button type="submit" class="btn-bamboo-signin" id="btnSignIn">Sign in</button>
+                </form>
+
+                <div class="create-acc-footer">
+                    Google Drive Cloud Sync • Cloudflare Edge
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
+        const AUTH_KEY = "mynotes_auth_password_v2";
+        const USER_KEY = "mynotes_username_v2";
+
+        const bodyEl = document.body;
+        const cordRope = document.getElementById('cordRope');
+        const cordBead = document.getElementById('cordBead');
+        const ropeHit = document.getElementById('ropeHit');
+        const inputUser = document.getElementById('inputUsername');
+        const inputPass = document.getElementById('inputPassword');
+        const btnTogglePass = document.getElementById('btnTogglePass');
+        const eyeIcon = document.getElementById('eyeIcon');
+
+        const savedUser = localStorage.getItem(USER_KEY);
+        if (savedUser) inputUser.value = savedUser;
+
+        let tipTimer = null;
+        function toggleForgotTip() {
+            const tip = document.getElementById('forgotTip');
+            tip.style.display = 'block';
+            clearTimeout(tipTimer);
+            tipTimer = setTimeout(() => { tip.style.display = 'none'; }, 3500);
+        }
+
+        const REST_Y = 190;
+        const MAX_PULL = 240;
+        const CLICK_THRESHOLD = 210;
+
+        let currentY = REST_Y;
+        let vy = 0;
+        let isDragging = false;
+        let hasSwitched = false;
+        let startClientY = 0;
+        let animId = null;
+
+        const k = 210;
+        const c = 8.4;
+        let lastTimestamp = null;
+
+        function renderCord(y) {
+            cordRope.setAttribute('y2', y - 5);
+            cordBead.setAttribute('cy', y);
+            ropeHit.setAttribute('y', y - 35);
+        }
+
+        function springAnimation(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.032);
+            lastTimestamp = timestamp;
+
+            if (!isDragging) {
+                const dy = currentY - REST_Y;
+                const ay = -k * dy - c * vy;
+                vy += ay * dt;
+                currentY += vy * dt;
+                renderCord(currentY);
+
+                if (Math.abs(dy) > 0.2 || Math.abs(vy) > 0.2) {
+                    animId = requestAnimationFrame(springAnimation);
+                } else {
+                    currentY = REST_Y;
+                    vy = 0;
+                    renderCord(REST_Y);
+                    animId = null;
+                }
+            }
+        }
+
+        function onDragStart(e) {
+            isDragging = true;
+            hasSwitched = false;
+            if (e.type === 'touchstart' && e.cancelable) e.preventDefault();
+            startClientY = e.clientY || (e.touches && e.touches[0].clientY);
+            lastTimestamp = null;
+            if (animId) cancelAnimationFrame(animId);
+
+            window.addEventListener('mousemove', onDragMove);
+            window.addEventListener('mouseup', onDragEnd);
+            window.addEventListener('touchmove', onDragMove, { passive: false });
+            window.addEventListener('touchend', onDragEnd);
+        }
+
+        function onDragMove(e) {
+            if (!isDragging) return;
+            if (e.cancelable) e.preventDefault();
+
+            const yPos = e.clientY || (e.touches && e.touches[0].clientY);
+            const delta = Math.max(0, yPos - startClientY);
+            currentY = Math.min(MAX_PULL, REST_Y + delta * 0.7);
+            renderCord(currentY);
+
+            if (!hasSwitched && currentY >= CLICK_THRESHOLD) {
+                hasSwitched = true;
+                bodyEl.classList.toggle('is-on');
+            }
+        }
+
+        function onDragEnd() {
+            if (!isDragging) return;
+            isDragging = false;
+            window.removeEventListener('mousemove', onDragMove);
+            window.removeEventListener('mouseup', onDragEnd);
+            window.removeEventListener('touchmove', onDragMove);
+            window.removeEventListener('touchend', onDragEnd);
+
+            if (!hasSwitched && Math.abs(currentY - REST_Y) < 6) {
+                currentY = CLICK_THRESHOLD + 5;
+                bodyEl.classList.toggle('is-on');
+            }
+
+            lastTimestamp = performance.now();
+            animId = requestAnimationFrame(springAnimation);
+        }
+
+        ropeHit.addEventListener('mousedown', onDragStart);
+        ropeHit.addEventListener('touchstart', onDragStart, { passive: false });
+
+        [inputUser, inputPass].forEach(input => {
+            input.addEventListener('focus', () => bodyEl.classList.add('state-focus-input'));
+            input.addEventListener('blur', () => bodyEl.classList.remove('state-focus-input'));
+        });
+
+        let isPassVisible = false;
+        btnTogglePass.addEventListener('click', () => {
+            isPassVisible = !isPassVisible;
+            inputPass.type = isPassVisible ? 'text' : 'password';
+            eyeIcon.className = isPassVisible ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = inputUser.value.trim() || 'TNhan';
+            const password = inputPass.value.trim();
+            const errBox = document.getElementById('errorBox');
+            const btn = document.getElementById('btnSignIn');
+
+            errBox.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+
+            try {
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || 'Sai mật khẩu đăng nhập!');
+                }
+
+                localStorage.setItem(USER_KEY, username);
+                if (document.getElementById('chkRemember').checked) {
+                    localStorage.setItem(AUTH_KEY, password);
+                    sessionStorage.removeItem(AUTH_KEY);
+                } else {
+                    sessionStorage.setItem(AUTH_KEY, password);
+                    localStorage.removeItem(AUTH_KEY);
+                }
+                window.location.href = 'index.html';
+            } catch (err) {
+                bodyEl.classList.add('is-on');
+                errBox.innerHTML = `<i class="bi bi-exclamation-circle me-1"></i> ${err.message}`;
+                errBox.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sign in';
+            }
+        });
+    </script>
+</body>
+</html>

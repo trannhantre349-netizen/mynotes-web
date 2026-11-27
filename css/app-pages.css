@@ -1,0 +1,47 @@
+/* Giao diện chung cho các trang phụ (Admin, 2FA, Quên mật khẩu, Link công khai) - đồng bộ theme Bamboo */
+html, body { background:#060908; color:#e5f2ed; font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',sans-serif; margin:0; min-height:100vh; }
+a { color:#2ed890; }
+.ap-center { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+.ap-card { width:100%; max-width:440px; background:#0e1713; border:1px solid #1a2a22; border-radius:14px; padding:28px; box-shadow:0 18px 50px rgba(0,0,0,.55); }
+.ap-card h2 { font-size:1.35rem; font-weight:700; margin:0 0 6px; }
+.ap-sub { color:#8fa69e; font-size:.88rem; margin-bottom:18px; }
+.ap-label { display:block; font-size:.78rem; color:#8fa69e; margin:12px 0 4px; }
+.ap-input { width:100%; background:#0a110e; border:1px solid #223229; color:#fff; border-radius:8px; padding:9px 12px; outline:none; }
+.ap-input:focus { border-color:#2ed890; box-shadow:0 0 0 2px rgba(46,216,144,.18); }
+.ap-code { text-align:center; letter-spacing:.45em; font-size:1.4rem; font-weight:700; }
+.ap-btn { width:100%; margin-top:18px; background:#2ed890; color:#04130c; font-weight:700; border:0; border-radius:8px; padding:10px; cursor:pointer; }
+.ap-btn:hover { background:#38ef9f; }
+.ap-btn-danger { background:#e5484d; color:#fff; }
+.ap-btn-danger:hover { background:#f2575c; }
+.ap-alert { border-radius:8px; padding:9px 12px; font-size:.86rem; margin-bottom:14px; }
+.ap-alert-err { background:rgba(235,87,87,.15); border:1px solid rgba(235,87,87,.35); color:#ff9a9a; }
+.ap-alert-ok  { background:rgba(46,216,144,.13); border:1px solid rgba(46,216,144,.3); color:#2ed890; }
+.ap-alert-warn{ background:rgba(255,226,170,.1); border:1px solid rgba(255,226,170,.3); color:#ffe2aa; }
+.ap-links { text-align:center; margin-top:16px; font-size:.84rem; }
+.ap-qr { display:block; margin:10px auto; background:#fff; padding:8px; border-radius:10px; width:200px; height:200px; }
+.ap-secret { font-family:Consolas,monospace; background:#0a110e; border:1px dashed #2a3d34; border-radius:8px; padding:8px; text-align:center; word-break:break-all; user-select:all; }
+
+/* Admin */
+.adm-top { background:#090f0c; border-bottom:1px solid #14211b; padding:14px 24px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.adm-top .brand { font-weight:700; }
+.adm-nav a { color:#8fa69e; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:.9rem; }
+.adm-nav a:hover, .adm-nav a.active { background:#14211b; color:#2ed890; }
+.adm-wrap { max-width:1100px; margin:0 auto; padding:24px; }
+.adm-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:24px; }
+.adm-stat { background:#0e1713; border:1px solid #1a2a22; border-radius:10px; padding:16px; }
+.adm-stat .n { font-size:1.7rem; font-weight:700; }
+.adm-stat .l { color:#8fa69e; font-size:.76rem; text-transform:uppercase; letter-spacing:.04em; }
+.adm-table { width:100%; border-collapse:collapse; background:#0e1713; border:1px solid #1a2a22; border-radius:10px; overflow:hidden; }
+.adm-table th { text-align:left; font-size:.74rem; color:#8fa69e; text-transform:uppercase; padding:10px 12px; background:#0b130f; }
+.adm-table td { padding:10px 12px; border-top:1px solid #14211b; font-size:.88rem; vertical-align:middle; }
+.adm-table tr:hover td { background:#111d17; }
+.adm-badge { display:inline-block; font-size:.7rem; padding:2px 8px; border-radius:20px; background:#1c2b26; color:#9fb3aa; }
+.adm-badge.admin { background:rgba(235,87,87,.18); color:#ff9a9a; }
+.adm-badge.on { background:rgba(46,216,144,.16); color:#2ed890; }
+.adm-btn { background:#14211b; color:#e5f2ed; border:1px solid #223229; border-radius:6px; padding:4px 10px; font-size:.78rem; cursor:pointer; }
+.adm-btn:hover { border-color:#2ed890; color:#2ed890; }
+.adm-btn.danger:hover { border-color:#e5484d; color:#ff8a8f; }
+.adm-inline { display:inline-flex; gap:6px; align-items:center; margin:0; }
+.adm-mini { background:#0a110e; border:1px solid #223229; color:#fff; border-radius:6px; padding:3px 8px; font-size:.8rem; width:180px; }
+.ap-public-frame { width:100%; height:calc(100vh - 64px); border:0; background:#0c1411; }
+.ap-public-bar { height:64px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; background:#090f0c; border-bottom:1px solid #14211b; }

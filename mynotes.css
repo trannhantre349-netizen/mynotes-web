@@ -1,0 +1,169 @@
+/* ========================
+   GIAO DIỆN CHUNG (LIGHT MODE)
+======================== */
+body {
+    background-color: #f4f7fb;
+    color: #1e293b;
+}
+
+.notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+}
+
+.note-card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.note-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.note-title {
+    color: #1e293b;
+    font-weight: 600;
+}
+
+.note-content {
+    color: #64748b;
+}
+
+.note-date {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+/* ========================
+   XỬ LÝ NỘI DUNG THẺ Ở TRANG CHỦ
+======================== */
+.note-content-preview {
+    max-height: 90px;       /* Giới hạn chiều cao card gọn gàng */
+    overflow: hidden;       /* Ẩn bớt nội dung nếu quá dài */
+    word-break: break-word;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+
+.note-content-preview p {
+    margin-bottom: 4px;
+}
+
+/* Hiển thị bảng thu nhỏ trong card */
+.note-content-preview table {
+    width: 100% !important;
+    border-collapse: collapse;
+    margin: 4px 0;
+}
+
+.note-content-preview table td, 
+.note-content-preview table th {
+    border: 1px solid #e2e8f0;
+    padding: 3px 6px;
+    font-size: 0.8rem;
+}
+
+/* ========================
+   INPUT & FORM SOẠN THẢO
+======================== */
+.note-input,
+.note-title-input,
+.note-content-input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.note-content-input {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.ck-editor__editable_inline {
+    min-height: 250px;      /* Chiều cao khung soạn thảo CKEditor */
+}
+
+/* ========================
+   NÚT BẤM (BUTTONS)
+======================== */
+.btn-save {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.btn-delete {
+    background: #ef4444;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.btn-edit {
+    color: #2563eb;
+    text-decoration: none;
+    margin-right: 10px;
+}
+
+.btn-cancel {
+    color: #ef4444;
+    text-decoration: none;
+}
+
+/* ========================
+   DARK MODE
+======================== */
+body.dark-mode {
+    background-color: #0d1117 !important;
+    color: #e6edf3 !important;
+}
+
+body.dark-mode h1,
+body.dark-mode h2,
+body.dark-mode h3,
+body.dark-mode p,
+body.dark-mode label,
+body.dark-mode a {
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .note-card {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+}
+
+body.dark-mode .note-title {
+    color: #ffffff !important;
+}
+
+body.dark-mode .navbar,
+body.dark-mode .container,
+body.dark-mode main {
+    background-color: #0d1117 !important;
+}
+
+body.dark-mode input,
+body.dark-mode textarea {
+    background-color: #21262d !important;
+    color: #ffffff !important;
+    border: 1px solid #30363d !important;
+}
+
+/* Màu bảng trong dark mode */
+body.dark-mode .note-content-preview table td,
+body.dark-mode .note-content-preview table th {
+    border-color: #30363d !important;
+    color: #e6edf3 !important;
+}

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyNotes - Đồng bộ Google Drive</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { display: flex; height: 100vh; background: #f8fafc; color: #1e293b; overflow: hidden; }
+
+    /* Sidebar xanh #0BABFB chữ trắng + điểm nhấn cam */
+    .sidebar {
+      width: 300px; background: #0BABFB; color: #ffffff; display: flex; flex-direction: column;
+      border-right: 1px solid rgba(255,255,255,0.2); flex-shrink: 0;
+    }
+    .brand {
+      padding: 18px 20px; font-size: 20px; font-weight: 700; display: flex;
+      align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.2);
+    }
+    .brand span.badge {
+      background: #FF7A00; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .search-box { padding: 12px 16px; }
+    .search-box input {
+      width: 100%; padding: 9px 12px; border-radius: 6px; border: none; outline: none;
+      background: rgba(255,255,255,0.92); color: #0f172a; font-size: 14px;
+    }
+    .tags { display: flex; gap: 6px; padding: 0 16px 12px; flex-wrap: wrap; }
+    .tag-btn {
+      background: rgba(255,255,255,0.18); color: #fff; border: none; padding: 4px 10px;
+      border-radius: 4px; font-size: 12px; cursor: pointer;
+    }
+    .tag-btn.active { background: #FF7A00; font-weight: 600; }
+
+    .note-list { flex: 1; overflow-y: auto; padding: 4px 12px 16px; }
+    .note-item {
+      padding: 12px; border-radius: 8px; margin-bottom: 6px; cursor: pointer;
+      background: rgba(255,255,255,0.12); transition: background 0.15s; border-left: 4px solid transparent;
+    }
+    .note-item:hover { background: rgba(255,255,255,0.22); }
+    .note-item.active { background: rgba(255,255,255,0.28); border-left-color: #FF7A00; }
+    .note-item-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .note-item-meta { font-size: 11px; opacity: 0.85; display: flex; justify-content: space-between; }
+
+    /* Khu vực soạn thảo chính & nút thao tác không màu nền */
+    .main { flex: 1; display: flex; flex-direction: column; background: #ffffff; }
+    .toolbar {
+      padding: 12px 20px; border-bottom: 1px solid #e2e8f0; display: flex;
+      align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 7px 14px;
+      border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color 0.15s;
+    }
+    .btn:hover { border-color: #FF7A00; color: #FF7A00; }
+    select.tag-select {
+      background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 7px 10px;
+      border-radius: 6px; font-size: 13px; outline: none;
+    }
+    .status { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #FF7A00; display: inline-block; }
+
+    .editor { flex: 1; display: flex; flex-direction: column; padding: 20px 28px; overflow-y: auto; }
+    .title-input {
+      font-size: 24px; font-weight: 700; border: none; outline: none; color: #0f172a;
+      margin-bottom: 14px; width: 100%;
+    }
+    .content-input {
+      flex: 1; font-size: 15px; line-height: 1.65; border: none; outline: none;
+      resize: none; color: #334155; width: 100%;
+    }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; height: 42vh; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span>MyNotes</span>
+      <span class="badge">Drive Sync</span>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Tìm kiếm ghi chú..." oninput="renderList()" />
+    </div>
+    <div class="tags" id="tagFilters">
+      <button class="tag-btn active" onclick="setFilter('Tất cả', this)">Tất cả</button>
+      <button class="tag-btn" onclick="setFilter('Công việc', this)">Công việc</button>
+      <button class="tag-btn" onclick="setFilter('Học tập', this)">Học tập</button>
+      <button class="tag-btn" onclick="setFilter('Cá nhân', this)">Cá nhân</button>
+    </div>
+    <div class="note-list" id="noteList"></div>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="btn" onclick="createNote()">+ Ghi chú mới</button>
+        <select class="tag-select" id="noteTag" onchange="updateCurrentField()">
+          <option value="Công việc">Công việc</option>
+          <option value="Học tập">Học tập</option>
+          <option value="Cá nhân">Cá nhân</option>
+        </select>
+        <button class="btn" onclick="togglePin()" id="pinBtn">Ghim</button>
+        <button class="btn" onclick="deleteNote()">Xóa</button>
+      </div>
+      <div class="toolbar-right">
+        <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">Đang tải...</span></span>
+        <button class="btn" onclick="syncToDrive()">Lưu lên Drive</button>
+      </div>
+    </div>
+
+    <div class="editor">
+      <input type="text" class="title-input" id="noteTitle" placeholder="Tiêu đề ghi chú..." oninput="updateCurrentField()" />
+      <textarea class="content-input" id="noteContent" placeholder="Nhập nội dung ghi chú tại đây (Nhấn Ctrl + S để lưu lên Google Drive)..." oninput="updateCurrentField()"></textarea>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = "https://mynotes-api.trannhantre349.workers.dev/notes";
+    let notes = [];
+    let currentId = null;
+    let currentFilter = "Tất cả";
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function setStatus(text, isBusy = false) {
+      document.getElementById("statusText").textContent = text;
+      document.getElementById("statusDot").style.background = isBusy ? "#0BABFB" : "#FF7A00";
+    }
+
+    async function loadFromDrive() {
+      setStatus("Đang tải từ Drive...", true);
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Lỗi tải dữ liệu");
+        notes = Array.isArray(data) ? data : [];
+        if (notes.length === 0) {
+          createNote(false);
+        } else {
+          selectNote(notes[0].id);
+        }
+        setStatus("Đã đồng bộ Google Drive");
+      } catch (err) {
+        setStatus("Lỗi kết nối: " + err.message);
+      }
+    }
+
+    async function syncToDrive() {
+      setStatus("Đang lưu lên Drive...", true);
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(notes)
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Lỗi lưu dữ liệu");
+        setStatus("Đã lưu lúc " + new Date().toLocaleTimeString("vi-VN"));
+      } catch (err) {
+        setStatus("Lỗi lưu: " + err.message);
+      }
+    }
+
+    function createNote(autoSave = true) {
+      const newNote = {
+        id: Date.now().toString(),
+        title: "Ghi chú mới",
+        content: "",
+        tag: currentFilter === "Tất cả" ? "Công việc" : currentFilter,
+        pinned: false,
+        updatedAt: new Date().toLocaleString("vi-VN")
+      };
+      notes.unshift(newNote);
+      selectNote(newNote.id);
+      if (autoSave) syncToDrive();
+    }
+
+    function selectNote(id) {
+      currentId = id;
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+      document.getElementById("noteTitle").value = note.title;
+      document.getElementById("noteContent").value = note.content;
+      document.getElementById("noteTag").value = note.tag || "Công việc";
+      document.getElementById("pinBtn").textContent = note.pinned ? "Bỏ ghim" : "Ghim";
+      renderList();
+    }
+
+    function updateCurrentField() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      note.title = document.getElementById("noteTitle").value;
+      note.content = document.getElementById("noteContent").value;
+      note.tag = document.getElementById("noteTag").value;
+      note.updatedAt = new Date().toLocaleString("vi-VN");
+      setStatus("Chưa lưu thay đổi...");
+      renderList();
+    }
+
+    function togglePin() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      note.pinned = !note.pinned;
+      document.getElementById("pinBtn").textContent = note.pinned ? "Bỏ ghim" : "Ghim";
+      renderList();
+      syncToDrive();
+    }
+
+    function deleteNote() {
+      if (!currentId) return;
+      notes = notes.filter(n => n.id !== currentId);
+      if (notes.length === 0) createNote(false);
+      else selectNote(notes[0].id);
+      syncToDrive();
+    }
+
+    function setFilter(tag, btn) {
+      currentFilter = tag;
+      document.querySelectorAll(".tag-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderList();
+    }
+
+    function renderList() {
+      const keyword = document.getElementById("searchInput").value.toLowerCase();
+      const sorted = [...notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      const filtered = sorted.filter(n => {
+        const matchTag = currentFilter === "Tất cả" || n.tag === currentFilter;
+        const matchText = (n.title + " " + n.content).toLowerCase().includes(keyword);
+        return matchTag && matchText;
+      });
+
+      const listEl = document.getElementById("noteList");
+      listEl.innerHTML = filtered.map(n => `
+        <div class="note-item ${n.id === currentId ? "active" : ""}" onclick="selectNote('${n.id}')">
+          <div class="note-item-title">${n.pinned ? "[Ghim] " : ""}${escapeHtml(n.title || "Không tiêu đề")}</div>
+          <div class="note-item-meta">
+            <span>${escapeHtml(n.tag || "Công việc")}</span>
+            <span>${escapeHtml(n.updatedAt || "")}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        syncToDrive();
+      }
+    });
+
+    loadFromDrive();
+  </script>
+</body>
+</html>

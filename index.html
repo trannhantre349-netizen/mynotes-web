@@ -3,127 +3,288 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MyNotes - Đồng bộ Google Drive</title>
+  <title>MyNotes - Không gian ghi chú cá nhân</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     body { display: flex; height: 100vh; background: #f8fafc; color: #1e293b; overflow: hidden; }
+
+    /* Màn hình đăng nhập */
+    .login-overlay {
+      position: fixed; inset: 0; background: #0BABFB; display: flex;
+      align-items: center; justify-content: center; z-index: 1000; padding: 16px;
+    }
+    .login-card {
+      background: #ffffff; width: 100%; max-width: 380px; border-radius: 12px;
+      padding: 28px 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.18);
+    }
+    .login-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .login-header h2 { font-size: 22px; color: #0f172a; }
+    .login-badge { background: #FF7A00; color: #fff; font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 700; }
+    .login-sub { font-size: 13px; color: #64748b; margin-bottom: 18px; }
+    .login-input {
+      width: 100%; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 14px; outline: none; margin-bottom: 12px;
+    }
+    .login-input:focus { border-color: #0BABFB; }
+    .login-submit {
+      width: 100%; padding: 11px; background: #ffffff; color: #0f172a; border: 2px solid #FF7A00;
+      border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .login-submit:hover { background: #fff7ed; color: #FF7A00; }
+    .login-error { color: #dc2626; font-size: 13px; margin-top: 10px; min-height: 18px; }
 
     /* Sidebar xanh #0BABFB chữ trắng + điểm nhấn cam */
     .sidebar {
-      width: 300px; background: #0BABFB; color: #ffffff; display: flex; flex-direction: column;
+      width: 310px; background: #0BABFB; color: #ffffff; display: flex; flex-direction: column;
       border-right: 1px solid rgba(255,255,255,0.2); flex-shrink: 0;
     }
     .brand {
-      padding: 18px 20px; font-size: 20px; font-weight: 700; display: flex;
+      padding: 16px 18px; font-size: 20px; font-weight: 700; display: flex;
       align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.2);
     }
     .brand span.badge {
       background: #FF7A00; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600;
     }
-    .search-box { padding: 12px 16px; }
+    .search-box { padding: 12px 14px 8px; }
     .search-box input {
-      width: 100%; padding: 9px 12px; border-radius: 6px; border: none; outline: none;
-      background: rgba(255,255,255,0.92); color: #0f172a; font-size: 14px;
+      width: 100%; padding: 8px 12px; border-radius: 6px; border: none; outline: none;
+      background: rgba(255,255,255,0.95); color: #0f172a; font-size: 13px;
     }
-    .tags { display: flex; gap: 6px; padding: 0 16px 12px; flex-wrap: wrap; }
-    .tag-btn {
-      background: rgba(255,255,255,0.18); color: #fff; border: none; padding: 4px 10px;
-      border-radius: 4px; font-size: 12px; cursor: pointer;
+    .nav-filters { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 14px 10px; }
+    .nav-btn {
+      background: rgba(255,255,255,0.16); color: #ffffff; border: none; padding: 5px 9px;
+      border-radius: 5px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px;
     }
-    .tag-btn.active { background: #FF7A00; font-weight: 600; }
+    .nav-btn:hover { background: rgba(255,255,255,0.26); }
+    .nav-btn.active { background: #FF7A00; font-weight: 600; }
+    .count-pill { background: rgba(0,0,0,0.2); padding: 1px 5px; border-radius: 99px; font-size: 10px; }
 
-    .note-list { flex: 1; overflow-y: auto; padding: 4px 12px 16px; }
+    .note-list { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
     .note-item {
-      padding: 12px; border-radius: 8px; margin-bottom: 6px; cursor: pointer;
-      background: rgba(255,255,255,0.12); transition: background 0.15s; border-left: 4px solid transparent;
+      padding: 11px 12px; border-radius: 8px; margin-bottom: 6px; cursor: pointer;
+      background: rgba(255,255,255,0.13); transition: background 0.15s; border-left: 4px solid transparent;
     }
-    .note-item:hover { background: rgba(255,255,255,0.22); }
-    .note-item.active { background: rgba(255,255,255,0.28); border-left-color: #FF7A00; }
-    .note-item-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .note-item:hover { background: rgba(255,255,255,0.23); }
+    .note-item.active { background: rgba(255,255,255,0.3); border-left-color: #FF7A00; }
+    .note-item-title {
+      font-weight: 600; font-size: 14px; margin-bottom: 4px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .note-item-preview {
+      font-size: 12px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 5px;
+    }
     .note-item-meta { font-size: 11px; opacity: 0.85; display: flex; justify-content: space-between; }
 
-    /* Khu vực soạn thảo chính & nút thao tác không màu nền */
-    .main { flex: 1; display: flex; flex-direction: column; background: #ffffff; }
+    .sidebar-footer {
+      padding: 12px 14px; border-top: 1px solid rgba(255,255,255,0.22);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .game-link {
+      display: flex; align-items: center; justify-content: space-between; text-decoration: none;
+      background: rgba(255,255,255,0.16); color: #ffffff; padding: 9px 12px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,0.3);
+    }
+    .game-link:hover { background: #FF7A00; border-color: #FF7A00; }
+
+    /* Khu vực soạn thảo chính & nút thao tác nền trắng không tô màu */
+    .main { flex: 1; display: flex; flex-direction: column; background: #ffffff; min-width: 0; }
     .toolbar {
-      padding: 12px 20px; border-bottom: 1px solid #e2e8f0; display: flex;
-      align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 18px; border-bottom: 1px solid #e2e8f0; display: flex;
+      align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #ffffff;
     }
-    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; }
-    .btn {
-      background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 7px 14px;
-      border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; transition: border-color 0.15s;
+    .toolbar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn, .select-box {
+      background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 6px 11px;
+      border-radius: 6px; font-size: 12.5px; font-weight: 500; cursor: pointer; outline: none;
     }
-    .btn:hover { border-color: #FF7A00; color: #FF7A00; }
-    select.tag-select {
-      background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; padding: 7px 10px;
-      border-radius: 6px; font-size: 13px; outline: none;
-    }
-    .status { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; }
+    .btn:hover, .select-box:hover { border-color: #FF7A00; color: #FF7A00; }
+    .status { font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px; margin-right: 4px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #FF7A00; display: inline-block; }
 
-    .editor { flex: 1; display: flex; flex-direction: column; padding: 20px 28px; overflow-y: auto; }
+    .editor-wrap { flex: 1; display: flex; flex-direction: column; padding: 22px 28px; overflow-y: auto; transition: background 0.2s; }
+    .editor-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .note-icon-display { font-size: 28px; cursor: pointer; user-select: none; }
     .title-input {
       font-size: 24px; font-weight: 700; border: none; outline: none; color: #0f172a;
-      margin-bottom: 14px; width: 100%;
+      background: transparent; width: 100%;
     }
+    .meta-bar { font-size: 12px; color: #64748b; margin-bottom: 16px; display: flex; gap: 14px; flex-wrap: wrap; }
     .content-input {
-      flex: 1; font-size: 15px; line-height: 1.65; border: none; outline: none;
-      resize: none; color: #334155; width: 100%;
+      flex: 1; font-size: 15px; line-height: 1.7; border: none; outline: none;
+      resize: none; color: #1e293b; background: transparent; width: 100%;
     }
 
-    @media (max-width: 768px) {
+    /* Màn hình khóa PIN ghi chú */
+    .pin-lock-box {
+      margin: auto; text-align: center; max-width: 340px; padding: 28px 24px;
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;
+    }
+    .pin-lock-box h3 { font-size: 18px; margin-bottom: 6px; color: #0f172a; }
+    .pin-lock-box p { font-size: 13px; color: #64748b; margin-bottom: 14px; }
+    .pin-input {
+      width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px;
+      text-align: center; font-size: 16px; letter-spacing: 4px; margin-bottom: 10px; outline: none;
+    }
+
+    /* Modal Lịch sử chỉnh sửa */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none;
+      align-items: center; justify-content: center; z-index: 900; padding: 16px;
+    }
+    .modal-box {
+      background: #ffffff; width: 100%; max-width: 540px; max-height: 80vh; border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid #e2e8f0; display: flex;
+      justify-content: space-between; align-items: center; font-weight: 700;
+    }
+    .modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .hist-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }
+    .hist-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; color: #64748b; }
+    .hist-preview { font-size: 13px; color: #334155; white-space: pre-wrap; max-height: 75px; overflow: hidden; }
+
+    @media (max-width: 820px) {
       body { flex-direction: column; }
-      .sidebar { width: 100%; height: 42vh; }
+      .sidebar { width: 100%; height: 44vh; }
     }
   </style>
 </head>
 <body>
+  <!-- Màn hình đăng nhập -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-header">
+        <h2>MyNotes</h2>
+        <span class="login-badge">Drive Cloud</span>
+      </div>
+      <p class="login-sub">Nhập mật khẩu quản trị để mở khóa dữ liệu trên Google Drive.</p>
+      <form onsubmit="handleLogin(event)">
+        <input type="password" id="loginPassword" class="login-input" placeholder="Mật khẩu truy cập..." required />
+        <button type="submit" class="login-submit" id="loginBtn">Đăng nhập</button>
+      </form>
+      <div class="login-error" id="loginError"></div>
+    </div>
+  </div>
+
+  <!-- Thanh bên trái -->
   <aside class="sidebar">
     <div class="brand">
       <span>MyNotes</span>
       <span class="badge">Drive Sync</span>
     </div>
     <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Tìm kiếm ghi chú..." oninput="renderList()" />
+      <input type="text" id="searchInput" placeholder="Tìm tiêu đề, nội dung..." oninput="renderList()" />
     </div>
-    <div class="tags" id="tagFilters">
-      <button class="tag-btn active" onclick="setFilter('Tất cả', this)">Tất cả</button>
-      <button class="tag-btn" onclick="setFilter('Công việc', this)">Công việc</button>
-      <button class="tag-btn" onclick="setFilter('Học tập', this)">Học tập</button>
-      <button class="tag-btn" onclick="setFilter('Cá nhân', this)">Cá nhân</button>
+    <div class="nav-filters" id="navFilters">
+      <button class="nav-btn active" data-filter="Tất cả" onclick="setFilter('Tất cả', this)">Tất cả <span class="count-pill" id="cnt-all">0</span></button>
+      <button class="nav-btn" data-filter="Đã ghim" onclick="setFilter('Đã ghim', this)">Đã ghim <span class="count-pill" id="cnt-pin">0</span></button>
+      <button class="nav-btn" data-filter="Công việc" onclick="setFilter('Công việc', this)">Công việc</button>
+      <button class="nav-btn" data-filter="Học tập" onclick="setFilter('Học tập', this)">Học tập</button>
+      <button class="nav-btn" data-filter="Cá nhân" onclick="setFilter('Cá nhân', this)">Cá nhân</button>
+      <button class="nav-btn" data-filter="Thùng rác" onclick="setFilter('Thùng rác', this)">Thùng rác <span class="count-pill" id="cnt-trash">0</span></button>
     </div>
     <div class="note-list" id="noteList"></div>
+    <div class="sidebar-footer">
+      <a class="game-link" href="https://trannhantre349-netizen.github.io/Tnhan-hoc-lam-it/" target="_blank" rel="noopener">
+        <span>🎮 Học làm IT (Game RPG)</span>
+        <span>↗</span>
+      </a>
+    </div>
   </aside>
 
+  <!-- Khu vực làm việc chính -->
   <main class="main">
     <div class="toolbar">
-      <div class="toolbar-left">
+      <div class="toolbar-group" id="normalActions">
         <button class="btn" onclick="createNote()">+ Ghi chú mới</button>
-        <select class="tag-select" id="noteTag" onchange="updateCurrentField()">
+        <select class="select-box" id="noteIcon" onchange="updateCurrentField()" title="Biểu tượng">
+          <option value="📝">📝 Ghi chú</option>
+          <option value="💻">💻 Hệ thống IT</option>
+          <option value="🌐">🌐 Mạng / CCNA</option>
+          <option value="🔐">🔐 Bảo mật / Key</option>
+          <option value="🛠️">🛠️ Kỹ thuật</option>
+          <option value="📚">📚 Tài liệu</option>
+          <option value="⚡">⚡ Nhanh</option>
+        </select>
+        <select class="select-box" id="noteTag" onchange="updateCurrentField()">
           <option value="Công việc">Công việc</option>
           <option value="Học tập">Học tập</option>
           <option value="Cá nhân">Cá nhân</option>
         </select>
+        <select class="select-box" id="noteBg" onchange="updateCurrentField()" title="Màu nền trang">
+          <option value="#ffffff">Nền Trắng</option>
+          <option value="#f0f9ff">Nền Xanh nhạt</option>
+          <option value="#fffbeb">Nền Vàng ấm</option>
+          <option value="#f0fdf4">Nền Xanh lá</option>
+          <option value="#f8fafc">Nền Xám dịu</option>
+        </select>
         <button class="btn" onclick="togglePin()" id="pinBtn">Ghim</button>
-        <button class="btn" onclick="deleteNote()">Xóa</button>
+        <button class="btn" onclick="configurePin()" id="lockBtn">Khóa PIN</button>
+        <button class="btn" onclick="openHistory()">Lịch sử</button>
+        <button class="btn" onclick="exportTxt()">Xuất .txt</button>
+        <button class="btn" onclick="moveToTrash()">Xóa</button>
       </div>
-      <div class="toolbar-right">
-        <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">Đang tải...</span></span>
-        <button class="btn" onclick="syncToDrive()">Lưu lên Drive</button>
+
+      <div class="toolbar-group" id="trashActions" style="display:none;">
+        <button class="btn" onclick="restoreFromTrash()">Khôi phục ghi chú</button>
+        <button class="btn" onclick="deleteForever()">Xóa vĩnh viễn</button>
+      </div>
+
+      <div class="toolbar-group">
+        <span class="status"><span class="dot" id="statusDot"></span><span id="statusText">Sẵn sàng</span></span>
+        <button class="btn" onclick="syncToDrive(true)">Lưu lên Drive</button>
+        <button class="btn" onclick="logout()">Đăng xuất</button>
       </div>
     </div>
 
-    <div class="editor">
-      <input type="text" class="title-input" id="noteTitle" placeholder="Tiêu đề ghi chú..." oninput="updateCurrentField()" />
-      <textarea class="content-input" id="noteContent" placeholder="Nhập nội dung ghi chú tại đây (Nhấn Ctrl + S để lưu lên Google Drive)..." oninput="updateCurrentField()"></textarea>
+    <div class="editor-wrap" id="editorWrap">
+      <!-- Màn hình nhập mã PIN khi ghi chú bị khóa -->
+      <div class="pin-lock-box" id="pinLockBox" style="display:none;">
+        <h3>🔒 Ghi chú đang khóa PIN</h3>
+        <p>Nhập mã PIN của ghi chú này để xem và chỉnh sửa nội dung.</p>
+        <input type="password" id="unlockPinInput" class="pin-input" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter') unlockCurrentNote()" />
+        <button class="btn" style="width:100%;" onclick="unlockCurrentNote()">Mở khóa ghi chú</button>
+        <div id="pinError" style="color:#dc2626; font-size:12px; margin-top:8px;"></div>
+      </div>
+
+      <!-- Trình soạn thảo ghi chú -->
+      <div id="editorForm" style="display:flex; flex-direction:column; flex:1;">
+        <div class="editor-top">
+          <span class="note-icon-display" id="iconPreview">📝</span>
+          <input type="text" class="title-input" id="noteTitle" placeholder="Tiêu đề ghi chú..." oninput="updateCurrentField()" />
+        </div>
+        <div class="meta-bar">
+          <span id="metaUpdated">Cập nhật: --</span>
+          <span id="metaWords">0 ký tự</span>
+          <span id="metaPinState">Không khóa PIN</span>
+        </div>
+        <textarea class="content-input" id="noteContent" placeholder="Nhập nội dung ghi chú tại đây (Nhấn Ctrl + S để lưu ngay lên Google Drive)..." oninput="updateCurrentField()"></textarea>
+      </div>
     </div>
   </main>
 
+  <!-- Modal Lịch sử chỉnh sửa -->
+  <div class="modal-backdrop" id="historyModal" onclick="if(event.target===this) closeHistory()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span>Lịch sử phiên bản ghi chú</span>
+        <button class="btn" onclick="closeHistory()">Đóng</button>
+      </div>
+      <div class="modal-body" id="historyList"></div>
+    </div>
+  </div>
+
   <script>
-    const API_URL = "https://mynotes-api.trannhantre349.workers.dev/notes";
+    const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
+    const AUTH_KEY = "mynotes_auth_password_v2";
+
+    let authPassword = localStorage.getItem(AUTH_KEY) || "";
     let notes = [];
     let currentId = null;
     let currentFilter = "Tất cả";
+    let unlockedNoteIds = new Set();
+    let autoSaveTimer = null;
 
     function escapeHtml(str) {
       return String(str || "").replace(/[&<>"']/g, m => ({
@@ -136,32 +297,119 @@
       document.getElementById("statusDot").style.background = isBusy ? "#0BABFB" : "#FF7A00";
     }
 
-    async function loadFromDrive() {
-      setStatus("Đang tải từ Drive...", true);
+    async function handleLogin(e) {
+      e.preventDefault();
+      const pwd = document.getElementById("loginPassword").value.trim();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("loginBtn");
+      errEl.textContent = "";
+      btn.textContent = "Đang kiểm tra...";
+
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(`${API_BASE}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pwd })
+        });
         const data = await res.json();
-        if (!res.ok || data.error) throw new Error(data.error || "Lỗi tải dữ liệu");
-        notes = Array.isArray(data) ? data : [];
-        if (notes.length === 0) {
-          createNote(false);
-        } else {
-          selectNote(notes[0].id);
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Mật khẩu không đúng!");
         }
-        setStatus("Đã đồng bộ Google Drive");
+        authPassword = pwd;
+        localStorage.setItem(AUTH_KEY, pwd);
+        document.getElementById("loginOverlay").style.display = "none";
+        await loadFromDrive();
       } catch (err) {
-        setStatus("Lỗi kết nối: " + err.message);
+        errEl.textContent = err.message;
+      } finally {
+        btn.textContent = "Đăng nhập";
       }
     }
 
-    async function syncToDrive() {
+    function logout() {
+      localStorage.removeItem(AUTH_KEY);
+      authPassword = "";
+      unlockedNoteIds.clear();
+      document.getElementById("loginPassword").value = "";
+      document.getElementById("loginOverlay").style.display = "flex";
+    }
+
+    async function loadFromDrive() {
+      if (!authPassword) {
+        document.getElementById("loginOverlay").style.display = "flex";
+        return;
+      }
+      setStatus("Đang tải từ Drive...", true);
+      try {
+        const res = await fetch(`${API_BASE}/notes`, {
+          headers: { "Authorization": `Bearer ${authPassword}` }
+        });
+        if (res.status === 401) {
+          logout();
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || "Lỗi tải dữ liệu");
+
+        notes = (Array.isArray(data) ? data : []).map(n => ({
+          id: n.id || Date.now().toString(),
+          icon: n.icon || "📝",
+          title: n.title || "Không tiêu đề",
+          content: n.content || "",
+          tag: n.tag || "Công việc",
+          bgColor: n.bgColor || "#ffffff",
+          pinned: Boolean(n.pinned),
+          pinCode: n.pinCode || "",
+          deletedAt: n.deletedAt || null,
+          updatedAt: n.updatedAt || new Date().toLocaleString("vi-VN"),
+          history: Array.isArray(n.history) ? n.history : []
+        }));
+
+        const activeNotes = notes.filter(n => !n.deletedAt);
+        if (activeNotes.length === 0) {
+          createNote(false);
+        } else {
+          selectNote(activeNotes[0].id);
+        }
+        setStatus("Đã đồng bộ Google Drive");
+      } catch (err) {
+        setStatus("Lỗi: " + err.message);
+      }
+    }
+
+    async function syncToDrive(saveSnapshot = false) {
+      if (!authPassword) return;
+      clearTimeout(autoSaveTimer);
+
+      if (saveSnapshot && currentId) {
+        const cur = notes.find(n => n.id === currentId);
+        if (cur && !cur.deletedAt) {
+          const last = cur.history[0];
+          if (!last || last.content !== cur.content || last.title !== cur.title) {
+            cur.history.unshift({
+              savedAt: new Date().toLocaleString("vi-VN"),
+              title: cur.title,
+              content: cur.content
+            });
+            cur.history = cur.history.slice(0, 10);
+          }
+        }
+      }
+
       setStatus("Đang lưu lên Drive...", true);
       try {
-        const res = await fetch(API_URL, {
+        const res = await fetch(`${API_BASE}/notes`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${authPassword}`
+          },
           body: JSON.stringify(notes)
         });
+        if (res.status === 401) {
+          logout();
+          return;
+        }
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || "Lỗi lưu dữ liệu");
         setStatus("Đã lưu lúc " + new Date().toLocaleTimeString("vi-VN"));
@@ -171,39 +419,115 @@
     }
 
     function createNote(autoSave = true) {
+      if (currentFilter === "Thùng rác") {
+        const firstTab = document.querySelector('.nav-btn[data-filter="Tất cả"]');
+        setFilter("Tất cả", firstTab);
+      }
       const newNote = {
         id: Date.now().toString(),
+        icon: "📝",
         title: "Ghi chú mới",
         content: "",
-        tag: currentFilter === "Tất cả" ? "Công việc" : currentFilter,
+        tag: ["Công việc", "Học tập", "Cá nhân"].includes(currentFilter) ? currentFilter : "Công việc",
+        bgColor: "#ffffff",
         pinned: false,
-        updatedAt: new Date().toLocaleString("vi-VN")
+        pinCode: "",
+        deletedAt: null,
+        updatedAt: new Date().toLocaleString("vi-VN"),
+        history: []
       };
       notes.unshift(newNote);
       selectNote(newNote.id);
-      if (autoSave) syncToDrive();
+      if (autoSave) syncToDrive(false);
     }
 
     function selectNote(id) {
       currentId = id;
       const note = notes.find(n => n.id === id);
       if (!note) return;
-      document.getElementById("noteTitle").value = note.title;
-      document.getElementById("noteContent").value = note.content;
-      document.getElementById("noteTag").value = note.tag || "Công việc";
-      document.getElementById("pinBtn").textContent = note.pinned ? "Bỏ ghim" : "Ghim";
+
+      const wrap = document.getElementById("editorWrap");
+      wrap.style.background = note.bgColor || "#ffffff";
+
+      // Chuyển thanh công cụ nếu đang ở Thùng rác
+      const inTrash = Boolean(note.deletedAt);
+      document.getElementById("normalActions").style.display = inTrash ? "none" : "flex";
+      document.getElementById("trashActions").style.display = inTrash ? "flex" : "none";
+
+      // Kiểm tra khóa PIN
+      const isLocked = Boolean(note.pinCode) && !unlockedNoteIds.has(note.id);
+      document.getElementById("pinLockBox").style.display = isLocked ? "block" : "none";
+      document.getElementById("editorForm").style.display = isLocked ? "none" : "flex";
+      document.getElementById("unlockPinInput").value = "";
+      document.getElementById("pinError").textContent = "";
+
+      if (!isLocked) {
+        document.getElementById("iconPreview").textContent = note.icon || "📝";
+        document.getElementById("noteIcon").value = note.icon || "📝";
+        document.getElementById("noteTitle").value = note.title;
+        document.getElementById("noteContent").value = note.content;
+        document.getElementById("noteTag").value = note.tag || "Công việc";
+        document.getElementById("noteBg").value = note.bgColor || "#ffffff";
+        document.getElementById("pinBtn").textContent = note.pinned ? "Bỏ ghim" : "Ghim";
+        document.getElementById("lockBtn").textContent = note.pinCode ? "Đổi / Gỡ PIN" : "Khóa PIN";
+        document.getElementById("metaUpdated").textContent = "Cập nhật: " + note.updatedAt;
+        document.getElementById("metaWords").textContent = note.content.length + " ký tự";
+        document.getElementById("metaPinState").textContent = note.pinCode ? "🔒 Đang bảo vệ bằng PIN" : "Không khóa PIN";
+      }
+
       renderList();
+    }
+
+    function unlockCurrentNote() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      const entered = document.getElementById("unlockPinInput").value.trim();
+      if (entered === note.pinCode) {
+        unlockedNoteIds.add(note.id);
+        selectNote(note.id);
+      } else {
+        document.getElementById("pinError").textContent = "Sai mã PIN, vui lòng thử lại!";
+      }
+    }
+
+    function configurePin() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      if (note.pinCode) {
+        const nextPin = prompt("Ghi chú đang có mã PIN. Nhập mã PIN mới (4-6 số) để đổi, hoặc để trống rồi bấm OK để GỠ khóa PIN:", "");
+        if (nextPin === null) return;
+        note.pinCode = nextPin.trim();
+        if (!note.pinCode) unlockedNoteIds.delete(note.id);
+        else unlockedNoteIds.add(note.id);
+      } else {
+        const newPin = prompt("Nhập mã PIN (4-6 số) để khóa bảo vệ ghi chú này:", "");
+        if (!newPin || !newPin.trim()) return;
+        note.pinCode = newPin.trim();
+        unlockedNoteIds.add(note.id);
+      }
+      selectNote(note.id);
+      syncToDrive(false);
     }
 
     function updateCurrentField() {
       const note = notes.find(n => n.id === currentId);
       if (!note) return;
+      note.icon = document.getElementById("noteIcon").value;
       note.title = document.getElementById("noteTitle").value;
       note.content = document.getElementById("noteContent").value;
       note.tag = document.getElementById("noteTag").value;
+      note.bgColor = document.getElementById("noteBg").value;
       note.updatedAt = new Date().toLocaleString("vi-VN");
-      setStatus("Chưa lưu thay đổi...");
+
+      document.getElementById("iconPreview").textContent = note.icon;
+      document.getElementById("editorWrap").style.background = note.bgColor;
+      document.getElementById("metaUpdated").textContent = "Cập nhật: " + note.updatedAt;
+      document.getElementById("metaWords").textContent = note.content.length + " ký tự";
+      setStatus("Đang chờ tự lưu...");
       renderList();
+
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => syncToDrive(false), 1800);
     }
 
     function togglePin() {
@@ -212,53 +536,161 @@
       note.pinned = !note.pinned;
       document.getElementById("pinBtn").textContent = note.pinned ? "Bỏ ghim" : "Ghim";
       renderList();
-      syncToDrive();
+      syncToDrive(false);
     }
 
-    function deleteNote() {
-      if (!currentId) return;
+    function moveToTrash() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      note.deletedAt = new Date().toLocaleString("vi-VN");
+      note.pinned = false;
+      const remaining = notes.filter(n => !n.deletedAt);
+      if (remaining.length === 0) createNote(false);
+      else selectNote(remaining[0].id);
+      syncToDrive(false);
+    }
+
+    function restoreFromTrash() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      note.deletedAt = null;
+      const firstTab = document.querySelector('.nav-btn[data-filter="Tất cả"]');
+      setFilter("Tất cả", firstTab);
+      selectNote(note.id);
+      syncToDrive(false);
+    }
+
+    function deleteForever() {
+      if (!currentId || !confirm("Xóa vĩnh viễn ghi chú này khỏi Google Drive?")) return;
       notes = notes.filter(n => n.id !== currentId);
-      if (notes.length === 0) createNote(false);
-      else selectNote(notes[0].id);
-      syncToDrive();
+      const trashList = notes.filter(n => n.deletedAt);
+      if (trashList.length > 0) {
+        selectNote(trashList[0].id);
+      } else {
+        const firstTab = document.querySelector('.nav-btn[data-filter="Tất cả"]');
+        setFilter("Tất cả", firstTab);
+        const active = notes.filter(n => !n.deletedAt);
+        if (active.length === 0) createNote(false);
+        else selectNote(active[0].id);
+      }
+      syncToDrive(false);
+    }
+
+    function openHistory() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      const list = document.getElementById("historyList");
+      if (!note.history || note.history.length === 0) {
+        list.innerHTML = "<p style='font-size:13px; color:#64748b;'>Chưa có bản lưu lịch sử nào (bấm Lưu lên Drive hoặc Ctrl+S để tạo mốc lịch sử).</p>";
+      } else {
+        list.innerHTML = note.history.map((h, idx) => `
+          <div class="hist-item">
+            <div class="hist-top">
+              <span><strong>${escapeHtml(h.title)}</strong> • ${escapeHtml(h.savedAt)}</span>
+              <button class="btn" onclick="restoreVersion(${idx})">Khôi phục bản này</button>
+            </div>
+            <div class="hist-preview">${escapeHtml(h.content || "(Trống)")}</div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("historyModal").style.display = "flex";
+    }
+
+    function closeHistory() {
+      document.getElementById("historyModal").style.display = "none";
+    }
+
+    function restoreVersion(idx) {
+      const note = notes.find(n => n.id === currentId);
+      if (!note || !note.history[idx]) return;
+      note.title = note.history[idx].title;
+      note.content = note.history[idx].content;
+      note.updatedAt = new Date().toLocaleString("vi-VN");
+      closeHistory();
+      selectNote(note.id);
+      syncToDrive(false);
+    }
+
+    function exportTxt() {
+      const note = notes.find(n => n.id === currentId);
+      if (!note) return;
+      const blob = new Blob([`${note.title}\n\n${note.content}`], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(note.title || "ghichu").replace(/[^a-zA-Z0-9_\u00C0-\u1EF9 -]/g, "_")}.txt`;
+      a.click();
     }
 
     function setFilter(tag, btn) {
       currentFilter = tag;
-      document.querySelectorAll(".tag-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      renderList();
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const matching = getFilteredNotes();
+      if (matching.length > 0 && !matching.some(n => n.id === currentId)) {
+        selectNote(matching[0].id);
+      } else {
+        renderList();
+      }
+    }
+
+    function getFilteredNotes() {
+      const keyword = document.getElementById("searchInput").value.toLowerCase();
+      const sorted = [...notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      return sorted.filter(n => {
+        if (currentFilter === "Thùng rác") {
+          if (!n.deletedAt) return false;
+        } else {
+          if (n.deletedAt) return false;
+          if (currentFilter === "Đã ghim" && !n.pinned) return false;
+          if (!["Tất cả", "Đã ghim"].includes(currentFilter) && n.tag !== currentFilter) return false;
+        }
+        const searchable = n.pinCode && !unlockedNoteIds.has(n.id) ? n.title : `${n.title} ${n.content}`;
+        return searchable.toLowerCase().includes(keyword);
+      });
     }
 
     function renderList() {
-      const keyword = document.getElementById("searchInput").value.toLowerCase();
-      const sorted = [...notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-      const filtered = sorted.filter(n => {
-        const matchTag = currentFilter === "Tất cả" || n.tag === currentFilter;
-        const matchText = (n.title + " " + n.content).toLowerCase().includes(keyword);
-        return matchTag && matchText;
-      });
+      const activeNotes = notes.filter(n => !n.deletedAt);
+      document.getElementById("cnt-all").textContent = activeNotes.length;
+      document.getElementById("cnt-pin").textContent = activeNotes.filter(n => n.pinned).length;
+      document.getElementById("cnt-trash").textContent = notes.filter(n => n.deletedAt).length;
 
+      const filtered = getFilteredNotes();
       const listEl = document.getElementById("noteList");
-      listEl.innerHTML = filtered.map(n => `
-        <div class="note-item ${n.id === currentId ? "active" : ""}" onclick="selectNote('${n.id}')">
-          <div class="note-item-title">${n.pinned ? "[Ghim] " : ""}${escapeHtml(n.title || "Không tiêu đề")}</div>
-          <div class="note-item-meta">
-            <span>${escapeHtml(n.tag || "Công việc")}</span>
-            <span>${escapeHtml(n.updatedAt || "")}</span>
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="font-size:12.5px; opacity:0.85; padding:12px;">Không có ghi chú nào trong mục này.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(n => {
+        const locked = Boolean(n.pinCode) && !unlockedNoteIds.has(n.id);
+        const previewText = locked ? "🔒 Nội dung đã khóa bằng mã PIN" : (n.content || "Chưa có nội dung...");
+        return `
+          <div class="note-item ${n.id === currentId ? "active" : ""}" onclick="selectNote('${n.id}')">
+            <div class="note-item-title">
+              ${n.pinned ? "📌 " : ""}${escapeHtml(n.icon || "📝")} ${escapeHtml(n.title || "Không tiêu đề")}
+            </div>
+            <div class="note-item-preview">${escapeHtml(previewText)}</div>
+            <div class="note-item-meta">
+              <span>${escapeHtml(n.tag || "Công việc")}</span>
+              <span>${escapeHtml(n.deletedAt ? "Xóa: " + n.deletedAt : n.updatedAt)}</span>
+            </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     document.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        syncToDrive();
+        syncToDrive(true);
       }
     });
 
-    loadFromDrive();
+    if (authPassword) {
+      document.getElementById("loginOverlay").style.display = "none";
+      loadFromDrive();
+    }
   </script>
 </body>
 </html>

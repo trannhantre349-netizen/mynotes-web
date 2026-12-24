@@ -283,7 +283,7 @@
                     <p class="text-secondary small mb-3">Nhập đúng mã PIN để truy cập và xem nội dung bảo mật.</p>
                     <div class="d-flex flex-column align-items-center gap-2" style="max-width: 260px; margin: 0 auto;">
                         <div class="d-flex gap-2 w-100">
-                            <input type="password" id="inputUnlockPin" maxlength="6" inputmode="numeric" autocomplete="off"
+                            <input type="password" id="inputUnlockPin" maxlength="32" autocomplete="off"
                                    class="form-control bg-dark border-secondary text-white text-center fs-5"
                                    placeholder="Mã PIN..." onkeydown="if(event.key === 'Enter') submitUnlockPin();" />
                             <button type="button" class="btn btn-primary px-3 fw-semibold text-nowrap"
@@ -297,6 +297,10 @@
 
                 <!-- 3. KHUNG SOẠN THẢO CHI TIẾT CỦA NOTE -->
                 <div id="noteEditorView" style="display:none;">
+                    <div id="legacyUpgradeBanner" class="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between mb-3" style="display:none !important;">
+                        <span><i class="bi bi-shield-exclamation me-1"></i>Ghi chú này đang dùng khóa PIN <b>cũ (chưa mã hóa)</b> — nội dung có thể đọc được trên Drive.</span>
+                        <button type="button" class="btn btn-sm btn-warning py-0 px-2 fw-semibold" onclick="upgradeLegacyNoteToV2()">Nâng cấp mã hóa V2</button>
+                    </div>
                     <div id="trashBanner" class="alert alert-danger py-2 px-3 small d-flex align-items-center justify-content-between mb-3" style="display:none !important;">
                         <span><i class="bi bi-trash3 me-1"></i>Ghi chú này đang nằm trong thùng rác.</span>
                         <div class="d-flex gap-2">
@@ -466,6 +470,26 @@
         </div>
     </div>
 
+    <!-- MODAL QUẢN LÝ MÃ PIN (ĐẶT / ĐỔI / GỠ / NÂNG CẤP MÃ HÓA V2) -->
+    <div class="modal fade" id="pinModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bamboo-modal-content">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-shield-lock text-warning me-2"></i><span id="pinModalTitle">Mã PIN</span></h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="pinModalFields"></div>
+                    <div id="pinModalError" class="text-danger small mt-2" style="display:none;"></div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold" id="pinModalConfirm">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
 
@@ -524,6 +548,154 @@
         };
         window.__conflictServer = null;
 
+        // ---------- Ma hoa ghi chu V2: PBKDF2-SHA256 -> AES-GCM-256 (Web Crypto API) ----------
+        // Phiên giai ma CHI ton tai trong RAM — khong bao gio ghi PIN/CryptoKey/noi dung giai ma
+        // xuong localStorage/sessionStorage/IndexedDB.
+        const unlockedSessions = new Map(); // noteId -> { key, saltB64, iter, content, history, lastActiveAt }
+        const pinAttempts = new Map();      // noteId -> { fails, lockedUntil }
+        const IDLE_LOCK_MS = 10 * 60 * 1000;
+        const PIN_FAIL_DELAYS = [3000, 10000, 30000];
+
+        const NoteCrypto = {
+            ITER: 150000,
+            ALG: "AES-GCM",
+            KDF: "PBKDF2-SHA256",
+            available() {
+                return !!(window.crypto && crypto.subtle && crypto.getRandomValues);
+            },
+            b64encode(bytes) {
+                let s = "";
+                const CHUNK = 0x8000;
+                for (let i = 0; i < bytes.length; i += CHUNK) {
+                    s += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+                }
+                return btoa(s);
+            },
+            b64decode(b64) {
+                const bin = atob(String(b64));
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return bytes;
+            },
+            async deriveKey(pin, saltBytes, iter) {
+                const km = await crypto.subtle.importKey(
+                    "raw", new TextEncoder().encode(String(pin)), "PBKDF2", false, ["deriveKey"]
+                );
+                return crypto.subtle.deriveKey(
+                    { name: "PBKDF2", salt: saltBytes, iterations: iter || this.ITER, hash: "SHA-256" },
+                    km,
+                    { name: "AES-GCM", length: 256 },
+                    false,
+                    ["encrypt", "decrypt"]
+                );
+            },
+            // Ma hoa obj -> { v, alg, kdf, iter, salt, iv, ct }; LUON sinh iv ngau nhien moi 12 bytes
+            async encryptPayload(key, saltB64, iter, obj) {
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+                const plain = new TextEncoder().encode(JSON.stringify(obj));
+                const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
+                return {
+                    v: 2, alg: this.ALG, kdf: this.KDF,
+                    iter: iter || this.ITER,
+                    salt: saltB64,
+                    iv: this.b64encode(iv),
+                    ct: this.b64encode(new Uint8Array(ct))
+                };
+            },
+            async decryptPayload(key, payload) {
+                const iv = this.b64decode(payload.iv);
+                const ct = this.b64decode(payload.ct);
+                const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+                return JSON.parse(new TextDecoder().decode(plain));
+            },
+            // Tao cap { key, saltB64, iter, payload } moi cho pin (salt ngau nhien 16 bytes)
+            async createEncrypted(pin, obj) {
+                const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+                const saltB64 = this.b64encode(saltBytes);
+                const iter = this.ITER;
+                const key = await this.deriveKey(pin, saltBytes, iter);
+                const payload = await this.encryptPayload(key, saltB64, iter, obj);
+                return { key, saltB64, iter, payload };
+            },
+            // Giai ma note V2 bang pin -> { key, saltB64, iter, content, history }
+            // Nem loi (ke ca OperationError khi sai PIN hoac ciphertext bi sua)
+            async unlockPayload(note, pin) {
+                const p = note.encryptedPayload;
+                if (!p || typeof p !== "object") throw new Error("Ghi chú không có dữ liệu mã hóa.");
+                const saltBytes = this.b64decode(p.salt);
+                const iter = typeof p.iter === "number" ? p.iter : this.ITER;
+                const key = await this.deriveKey(pin, saltBytes, iter);
+                const data = await this.decryptPayload(key, p);
+                return {
+                    key, saltB64: p.salt, iter,
+                    content: typeof data.content === "string" ? data.content : "",
+                    history: Array.isArray(data.history) ? data.history : []
+                };
+            }
+        };
+
+        function isNoteLocked(note) {
+            if (!note) return false;
+            if (note.isEncrypted) return !unlockedSessions.has(note.id);
+            if (note.pinCode) return !unlockedIds.has(note.id);
+            return false;
+        }
+
+        function getNoteContent(note) {
+            const s = note && unlockedSessions.get(note.id);
+            return s ? s.content : (note ? note.content || "" : "");
+        }
+
+        function getNoteHistory(note) {
+            const s = note && unlockedSessions.get(note.id);
+            return s ? s.history : (note && Array.isArray(note.history) ? note.history : []);
+        }
+
+        function setNoteContent(note, html) {
+            const s = note && unlockedSessions.get(note.id);
+            if (s) s.content = html; else if (note) note.content = html;
+        }
+
+        function touchNoteSession(noteId) {
+            const s = unlockedSessions.get(noteId);
+            if (s) s.lastActiveAt = Date.now();
+        }
+
+        // Snapshot Ctrl+S: V2 da mo khoa -> day vao history BEN TRONG vung ma hoa
+        function pushHistorySnapshot(note) {
+            const s = unlockedSessions.get(note.id);
+            const hist = s ? s.history : (note.history = Array.isArray(note.history) ? note.history : []);
+            const curContent = s ? s.content : (note.content || "");
+            const last = hist[0];
+            if (last && last.content === curContent && last.title === note.title) return;
+            hist.unshift({ savedAt: new Date().toLocaleString("vi-VN"), title: note.title, content: curContent });
+            const trimmed = hist.slice(0, 10);
+            if (s) s.history = trimmed; else note.history = trimmed;
+        }
+
+        // Khoa 1 phien giai ma: xoa session + DOM editor, ve man hinh nhap PIN
+        function lockNoteSession(noteId) {
+            if (!unlockedSessions.delete(noteId)) return;
+            if (currentNoteId === noteId) {
+                setEditorHtml("");
+                document.getElementById("noteTitleInput").value = "";
+                selectNote(noteId);
+            }
+            renderSidebar();
+            renderHomeDashboard();
+        }
+
+        function lockAllSessions() {
+            for (const id of [...unlockedSessions.keys()]) lockNoteSession(id);
+            unlockedIds.clear(); // khoa luon ca PIN kieu cu
+            if (currentNoteId) selectNote(currentNoteId);
+        }
+
+        function clearAllUnlocks() {
+            unlockedSessions.clear();
+            unlockedIds.clear();
+        }
+
         function escapeHtml(s) {
             return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
                 "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -564,6 +736,7 @@
         }
 
         function sessionExpiredRedirect() {
+            clearAllUnlocks();
             [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
             sessionStorage.setItem(LOGIN_NOTICE_KEY, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
             window.location.href = "login.html";
@@ -581,6 +754,7 @@
         }
 
         function logout() {
+            clearAllUnlocks();
             [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
             window.location.href = "login.html";
         }
@@ -669,6 +843,9 @@
                 fontType: n.fontType || "sans",
                 pinned: Boolean(n.pinned),
                 pinCode: n.pinCode || "",
+                pinCodeV: n.pinCodeV || 0,
+                isEncrypted: Boolean(n.isEncrypted),
+                encryptedPayload: n.encryptedPayload && typeof n.encryptedPayload === "object" ? n.encryptedPayload : null,
                 deletedAt: n.deletedAt || null,
                 deletedAtIso: n.deletedAtIso || "",
                 createdAt: n.createdAt || n.updatedAtIso || new Date().toISOString(),
@@ -681,12 +858,30 @@
         // Ap dung store { rev, scratchpad, notes } tu server vao UI
         // Tuong thich nguoc: neu server cu van tra mang [...] thi van doc duoc
         function applyServerStore(store) {
+            // Luon xoa session giai ma cua note bi mat hoac co ciphertext thay doi tren server
+            // (tranh giai ma noi dung cu de ghi de len ban moi hon)
+            // Giu session chi khi ciphertext tren server trung voi ban TA VUA GUI
+            // (lastWireCt) — server doi -> phien giai ma khong con dang tin
+            const pruneSessions = (newNotes) => {
+                const byId = new Map(newNotes.map(n => [n.id, n]));
+                for (const id of [...unlockedSessions.keys()]) {
+                    const nn = byId.get(id);
+                    const sess = unlockedSessions.get(id);
+                    if (!nn || !nn.isEncrypted || !sess) { unlockedSessions.delete(id); continue; }
+                    const newCt = nn.encryptedPayload ? JSON.stringify(nn.encryptedPayload) : "";
+                    if (!sess.lastWireCt || newCt !== sess.lastWireCt) unlockedSessions.delete(id);
+                }
+            };
             if (Array.isArray(store)) {
-                notes = store.map(normalizeNote);
+                const mapped = store.map(normalizeNote);
+                pruneSessions(mapped);
+                notes = mapped;
                 saveState.currentRev = 0;
                 return;
             }
-            notes = (store && Array.isArray(store.notes) ? store.notes : []).map(normalizeNote);
+            const mapped = (store && Array.isArray(store.notes) ? store.notes : []).map(normalizeNote);
+            pruneSessions(mapped);
+            notes = mapped;
             saveState.currentRev = store && typeof store.rev === "number" ? store.rev : 0;
             const sp = store && store.scratchpad && typeof store.scratchpad === "object" ? store.scratchpad : null;
             const serverSp = sp && typeof sp.text === "string" ? sp.text : "";
@@ -721,16 +916,53 @@
             }
         }
 
-        // Dung payload gui len server: { baseRev, scratchpad, notes, force? }
-        function buildSavePayload(force = false) {
+        // Serialize 1 note truoc khi gui: V2 dang mo khoa -> ma hoa lai {content, history}
+        // voi iv moi; V2 dang khoa -> giu nguyen encryptedPayload, content/history de trong.
+        async function serializeNoteForWire(n) {
+            const out = { ...n };
+            if (out.isEncrypted) {
+                out.content = "";
+                out.history = [];
+                delete out.pinCode;
+                const s = unlockedSessions.get(n.id);
+                if (s) {
+                    out.encryptedPayload = await NoteCrypto.encryptPayload(s.key, s.saltB64, s.iter, {
+                        content: s.content,
+                        history: s.history
+                    });
+                    s.lastWireCt = JSON.stringify(out.encryptedPayload); // danh dau ban wire cuoi da gui
+                }
+                // Dang khoa: giu nguyen ciphertext cu — khong bao gio ghi de lam mat du lieu
+            }
+            return out;
+        }
+
+        // Payload dong bo (chi dung cho beforeunload khi KHONG co phien giai ma V2 —
+        // tranh gui plaintext hoac phai cho crypto.subtle async)
+        function buildSavePayloadSync() {
             const spText = document.getElementById("scratchpadInput").value;
-            const payload = {
+            return {
                 baseRev: saveState.currentRev,
                 scratchpad: {
                     text: spText,
                     updatedAt: saveState.scratchpadStamp || null
                 },
                 notes: notes
+            };
+        }
+
+        // Dung payload gui len server: { baseRev, scratchpad, notes, force? }
+        async function buildSavePayload(force = false) {
+            const spText = document.getElementById("scratchpadInput").value;
+            const wireNotes = [];
+            for (const n of notes) wireNotes.push(await serializeNoteForWire(n));
+            const payload = {
+                baseRev: saveState.currentRev,
+                scratchpad: {
+                    text: spText,
+                    updatedAt: saveState.scratchpadStamp || null
+                },
+                notes: wireNotes
             };
             if (force) payload.force = true;
             return payload;
@@ -754,12 +986,14 @@
             saveState.dirty = false;
             pendingSave = true;
 
-            const payloadText = JSON.stringify(buildSavePayload(saveState.forceNext));
-            saveState.forceNext = false;
-
             setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang lưu...`);
             try {
-                const res = await apiFetch("/notes", {
+                const payloadText = JSON.stringify(await buildSavePayload(saveState.forceNext));
+                saveState.forceNext = false;
+                const savePath = saveState.forceBackupNext ? "/notes?forceBackup=1" : "/notes";
+                saveState.forceBackupNext = false;
+
+                const res = await apiFetch(savePath, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: payloadText
@@ -820,17 +1054,7 @@
         async function saveAllToDrive(createSnapshot = false) {
             if (createSnapshot && currentNoteId) {
                 const cur = notes.find(n => n.id === currentNoteId);
-                if (cur && !cur.deletedAt) {
-                    const last = cur.history[0];
-                    if (!last || last.content !== cur.content || last.title !== cur.title) {
-                        cur.history.unshift({
-                            savedAt: new Date().toLocaleString("vi-VN"),
-                            title: cur.title,
-                            content: cur.content
-                        });
-                        cur.history = cur.history.slice(0, 10);
-                    }
-                }
+                if (cur && !cur.deletedAt && !isNoteLocked(cur)) pushHistorySnapshot(cur);
             }
             clearTimeout(saveState.timer);
             saveState.timer = null;
@@ -860,12 +1084,13 @@
         }
 
         // Lua chon 1: sao chep note dang mo thanh "(Ban xung dot)", tai ban moi tu server
-        function resolveConflictKeepCopy() {
+        async function resolveConflictKeepCopy() {
             const srv = window.__conflictServer;
             if (!srv || !srv.store) return;
             const localCur = notes.find(n => n.id === currentNoteId);
             const localSp = document.getElementById("scratchpadInput").value;
             const srvSp = srv.store.scratchpad && typeof srv.store.scratchpad.text === "string" ? srv.store.scratchpad.text : "";
+            const sess = localCur ? unlockedSessions.get(localCur.id) : null;
 
             applyServerStore(srv.store);
             saveState.currentRev = srv.rev;
@@ -883,6 +1108,17 @@
                 copy.updatedAt = new Date().toLocaleString("vi-VN");
                 copy.updatedAtIso = new Date().toISOString();
                 copy.history = [];
+                // Note V2 dang mo khoa: BAN SAO BAT BUOC ma hoa lai (cung key, iv moi)
+                // — khong duoc de lot noi dung plaintext
+                if (sess && copy.isEncrypted) {
+                    copy.content = "";
+                    copy.history = [];
+                    delete copy.pinCode;
+                    copy.encryptedPayload = await NoteCrypto.encryptPayload(sess.key, sess.saltB64, sess.iter, {
+                        content: sess.content,
+                        history: sess.history
+                    });
+                }
                 notes.unshift(copy);
             }
             // Giu scratchpad local neu khac server
@@ -969,6 +1205,7 @@
             }
             if (!confirm(`Xóa vĩnh viễn ${doomed.length} ghi chú trong thùng rác đã quá 30 ngày?\nHành động này không thể hoàn tác.`)) return;
             const ids = new Set(doomed.map(n => n.id));
+            for (const id of ids) { unlockedSessions.delete(id); unlockedIds.delete(id); }
             notes = notes.filter(n => !ids.has(n.id));
             openTabIds = openTabIds.filter(id => !ids.has(id));
             if (currentNoteId && ids.has(currentNoteId)) { currentNoteId = null; isHomeView = true; }
@@ -1055,12 +1292,18 @@
             starIcon.className = note.pinned ? "bi bi-star-fill text-warning fs-6" : "bi bi-star fs-6";
 
             const lockBtn = document.getElementById("btnTopPinLock");
-            if (note.pinCode) {
-                const locked = !unlockedIds.has(note.id);
+            if (note.isEncrypted) {
+                const unlocked = unlockedSessions.has(note.id);
                 lockBtn.className = "btn btn-sm btn-warning text-dark px-2 py-1 fw-semibold";
-                lockBtn.innerHTML = locked
-                    ? `<i class="bi bi-lock-fill me-1"></i>Mở khóa`
-                    : `<i class="bi bi-unlock-fill me-1"></i>Khóa ngay`;
+                lockBtn.innerHTML = unlocked
+                    ? `<i class="bi bi-lock-fill me-1"></i>Khóa ngay`
+                    : `<i class="bi bi-lock-fill me-1"></i>Mở khóa`;
+            } else if (note.pinCode) {
+                const unlocked = unlockedIds.has(note.id);
+                lockBtn.className = "btn btn-sm btn-outline-warning px-2 py-1";
+                lockBtn.innerHTML = unlocked
+                    ? `<i class="bi bi-shield-lock me-1"></i>Quản lý PIN`
+                    : `<i class="bi bi-lock-fill me-1"></i>Mở khóa`;
             } else {
                 lockBtn.className = "btn btn-sm btn-outline-secondary px-2 py-1";
                 lockBtn.innerHTML = `<i class="bi bi-unlock"></i>`;
@@ -1080,10 +1323,11 @@
 
             document.getElementById("homeDashboardView").style.display = "none";
 
-            const isLocked = Boolean(note.pinCode) && !unlockedIds.has(note.id);
+            const isLocked = isNoteLocked(note);
             if (isLocked) {
                 document.getElementById("noteLockedView").style.display = "block";
                 document.getElementById("noteEditorView").style.display = "none";
+                setEditorHtml(""); // xoa sach DOM editor khi dang khoa
                 document.getElementById("inputUnlockPin").value = "";
                 document.getElementById("unlockErrorMsg").style.display = "none";
                 setTimeout(() => document.getElementById("inputUnlockPin").focus(), 100);
@@ -1109,7 +1353,15 @@
                 document.getElementById("bgOpacityVal").textContent = note.backgroundOpacity || 0.78;
 
                 applyNoteFont(note.fontType || "sans", false);
-                setEditorHtml(note.content || "");
+                setEditorHtml(getNoteContent(note));
+                touchNoteSession(note.id);
+
+                // Banner nhac nang cap PIN kieu cu (plaintext) -> ma hoa V2
+                const legacyBanner = document.getElementById("legacyUpgradeBanner");
+                if (legacyBanner) {
+                    const isLegacy = Boolean(note.pinCode) && !note.isEncrypted;
+                    legacyBanner.style.setProperty("display", isLegacy ? "flex" : "none", "important");
+                }
             }
 
             renderTabs();
@@ -1163,8 +1415,8 @@
             }
 
             const filtered = activeNotes.filter(n => {
-                const locked = Boolean(n.pinCode) && !unlockedIds.has(n.id);
-                const text = locked ? n.title : `${n.title} ${stripHtml(n.content)}`;
+                const locked = isNoteLocked(n);
+                const text = locked ? n.title : `${n.title} ${stripHtml(getNoteContent(n))}`;
                 return text.toLowerCase().includes(kw);
             });
 
@@ -1189,7 +1441,8 @@
                     <a href="#" class="sidebar-note-link" onclick="selectNote('${n.id}'); return false;">
                         <span class="me-2">${escapeHtml(n.icon || "📝")}</span>
                         <span class="note-title text-truncate">${escapeHtml(n.title || "Untitled")}</span>
-                        ${n.pinCode ? `<i class="bi bi-lock-fill text-warning ms-1" style="font-size:0.72rem;"></i>` : ""}
+                        ${n.isEncrypted ? `<i class="bi bi-lock-fill text-warning ms-1" style="font-size:0.72rem;" title="Đã mã hóa V2"></i>`
+                          : (n.pinCode ? `<i class="bi bi-lock-fill ms-1" style="font-size:0.65rem;color:#fb923c;" title="Khóa PIN cũ — chưa mã hóa"></i>` : "")}
                     </a>
                 </div>
             `;
@@ -1235,8 +1488,8 @@
                 .map(x => x.n);
 
             grid.innerHTML = sortedRecent.slice(0, 6).map(n => {
-                const locked = Boolean(n.pinCode) && !unlockedIds.has(n.id);
-                const snippet = locked ? "🔒 Nội dung đã được khóa bằng mã PIN" : (stripHtml(n.content) || "Trang trống...");
+                const locked = isNoteLocked(n);
+                const snippet = locked ? "🔒 Nội dung đã được khóa bằng mã PIN" : (stripHtml(getNoteContent(n)) || "Trang trống...");
                 return `
                     <div class="col-md-6">
                         <div class="evernote-note-card" style="cursor:pointer;" onclick="selectNote('${n.id}')">
@@ -1272,7 +1525,8 @@
         function onEditorContentChanged(html) {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
-            note.content = html;
+            setNoteContent(note, html);
+            touchNoteSession(note.id);
             note.updatedAt = new Date().toLocaleString("vi-VN");
             note.updatedAtIso = new Date().toISOString();
             scheduleAutoSave();
@@ -1373,45 +1627,364 @@
             saveAllToDrive(false);
         }
 
-        function handleTopPinButton() {
+        // ---------- Quan ly ma PIN: modal dat/dat lai/go/nang cap ma hoa V2 ----------
+        let pinModalCtx = null; // { mode: "set"|"change"|"remove"|"legacy", noteId }
+
+        function pinModalError(msg) {
+            const el = document.getElementById("pinModalError");
+            if (msg) { el.textContent = msg; el.style.display = "block"; }
+            else el.style.display = "none";
+        }
+
+        function pinInputHtml(id, label, placeholder) {
+            return `
+                <label class="small text-secondary d-block mb-1">${label}</label>
+                <input type="password" id="${id}" maxlength="12" autocomplete="off"
+                       class="form-control bg-dark border-secondary text-white"
+                       placeholder="${placeholder}" />`;
+        }
+
+        function openPinModal(mode, noteId) {
+            const note = notes.find(n => n.id === noteId);
+            if (!note) return;
+            pinModalCtx = { mode, noteId };
+            const fields = document.getElementById("pinModalFields");
+            const title = document.getElementById("pinModalTitle");
+            const confirmBtn = document.getElementById("pinModalConfirm");
+            pinModalError("");
+            confirmBtn.style.display = ""; // reset sau mode "legacy" an nut confirm
+
+            if (mode === "set") {
+                title.textContent = "Đặt mã PIN (mã hóa V2)";
+                confirmBtn.textContent = "Đặt PIN";
+                fields.innerHTML = `
+                    <div class="small text-warning mb-2"><i class="bi bi-exclamation-triangle me-1"></i>Tiêu đề không được mã hóa. Nếu quên mã PIN sẽ không thể khôi phục nội dung.</div>
+                    ${pinInputHtml("pinNew1", "Mã PIN mới (4-12 ký tự)", "Nhập PIN...")}
+                    ${pinInputHtml("pinNew2", "Nhập lại mã PIN", "Nhập lại PIN...")}`;
+            } else if (mode === "change") {
+                title.textContent = "Đổi mã PIN";
+                confirmBtn.textContent = "Đổi PIN";
+                fields.innerHTML = `
+                    ${pinInputHtml("pinOld", "Mã PIN hiện tại", "PIN hiện tại...")}
+                    ${pinInputHtml("pinNew1", "Mã PIN mới (4-12 ký tự)", "PIN mới...")}
+                    ${pinInputHtml("pinNew2", "Nhập lại mã PIN mới", "Nhập lại PIN mới...")}`;
+            } else if (mode === "remove") {
+                title.textContent = "Gỡ mã PIN";
+                confirmBtn.textContent = "Gỡ PIN";
+                fields.innerHTML = `
+                    <div class="small text-secondary mb-2">Nhập đúng mã PIN hiện tại để giải mã và lưu nội dung về dạng thường (không mã hóa).</div>
+                    ${pinInputHtml("pinOld", "Mã PIN hiện tại", "PIN hiện tại...")}`;
+            } else if (mode === "legacyChange") {
+                title.textContent = "Đổi PIN (bản cũ)";
+                confirmBtn.textContent = "Đổi PIN";
+                fields.innerHTML = `
+                    <div class="small text-warning mb-2"><i class="bi bi-exclamation-triangle me-1"></i>PIN kiểu cũ lưu dạng thường — nội dung chưa được mã hóa. Cân nhắc nâng cấp V2.</div>
+                    ${pinInputHtml("pinNew1", "Mã PIN mới (4-12 ký tự)", "PIN mới...")}
+                    ${pinInputHtml("pinNew2", "Nhập lại mã PIN", "Nhập lại PIN...")}`;
+            } else if (mode === "legacyRemove") {
+                title.textContent = "Gỡ PIN (bản cũ)";
+                confirmBtn.textContent = "Gỡ PIN";
+                fields.innerHTML = `
+                    <div class="small text-secondary mb-2">Nhập đúng mã PIN hiện tại để gỡ khóa (nội dung vẫn lưu dạng thường).</div>
+                    ${pinInputHtml("pinOld", "Mã PIN hiện tại", "PIN hiện tại...")}`;
+            } else if (mode === "legacy") {
+                title.textContent = "Quản lý PIN (bản cũ)";
+                confirmBtn.style.display = "none";
+                fields.innerHTML = `
+                    <div class="small text-warning mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Ghi chú này đang dùng khóa PIN <b>cũ</b> — nội dung đang lưu dạng thường trên Drive. Nên nâng cấp lên mã hóa V2.</div>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-warning btn-sm fw-semibold" onclick="legacyPinAction('upgrade')">
+                            <i class="bi bi-shield-lock me-1"></i>Nâng cấp mã hóa V2 (khuyên dùng)
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="legacyPinAction('change')">Đổi PIN (vẫn bản cũ)</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="legacyPinAction('remove')">Gỡ PIN hoàn toàn</button>
+                    </div>`;
+            }
+            new bootstrap.Modal(document.getElementById("pinModal")).show();
+        }
+
+        function closePinModal() {
+            bootstrap.Modal.getInstance(document.getElementById("pinModal"))?.hide();
+            pinModalCtx = null;
+            document.getElementById("pinModalConfirm").style.display = "";
+        }
+
+        function validNewPin(p) {
+            return typeof p === "string" && p.length >= 4 && p.length <= 12;
+        }
+
+        // Dem loi PIN sai -> delay tang dan 3s/10s/30s sau 5 lan sai
+        function pinLockRemaining(noteId) {
+            const rec = pinAttempts.get(noteId);
+            if (!rec || !rec.lockedUntil) return 0;
+            const left = rec.lockedUntil - Date.now();
+            return left > 0 ? left : 0;
+        }
+
+        function recordPinFail(noteId) {
+            const now = Date.now();
+            let rec = pinAttempts.get(noteId);
+            if (!rec || (rec.lockedUntil && now > rec.lockedUntil)) rec = { fails: 0, lockedUntil: 0 };
+            rec.fails += 1;
+            if (rec.fails >= 5) {
+                const idx = Math.min(Math.floor((rec.fails - 5) / 3), PIN_FAIL_DELAYS.length - 1);
+                rec.lockedUntil = now + PIN_FAIL_DELAYS[idx];
+            }
+            pinAttempts.set(noteId, rec);
+        }
+
+        function clearPinFails(noteId) { pinAttempts.delete(noteId); }
+
+        async function handlePinModalConfirm() {
+            if (!pinModalCtx) return;
+            const { mode, noteId } = pinModalCtx;
+            const note = notes.find(n => n.id === noteId);
+            if (!note) { closePinModal(); return; }
+            if (!NoteCrypto.available()) {
+                pinModalError("Trình duyệt không hỗ trợ Web Crypto (cần kết nối HTTPS). Không thể mã hóa an toàn.");
+                return;
+            }
+            const wait = pinLockRemaining(noteId);
+            if (wait > 0) {
+                pinModalError(`Sai quá nhiều lần — thử lại sau ${Math.ceil(wait / 1000)} giây.`);
+                return;
+            }
+            const val = id => (document.getElementById(id)?.value || "").trim();
+
+            try {
+                if (mode === "set") {
+                    const p1 = val("pinNew1"), p2 = val("pinNew2");
+                    if (!validNewPin(p1)) { pinModalError("Mã PIN phải dài 4-12 ký tự."); return; }
+                    if (p1 !== p2) { pinModalError("Hai lần nhập PIN không khớp."); return; }
+                    await encryptNoteV2(note, p1, {
+                        content: note.content || "",
+                        history: Array.isArray(note.history) ? note.history : []
+                    });
+                    clearPinFails(noteId);
+                    closePinModal();
+                    selectNote(noteId);
+                    saveAllToDrive(false);
+
+                } else if (mode === "change") {
+                    const sess = unlockedSessions.get(noteId);
+                    if (!sess) { closePinModal(); return; }
+                    const oldPin = val("pinOld"), p1 = val("pinNew1"), p2 = val("pinNew2");
+                    if (!validNewPin(p1) || p1 !== p2) {
+                        pinModalError(!validNewPin(p1) ? "PIN mới phải dài 4-12 ký tự." : "Hai lần nhập PIN mới không khớp.");
+                        return;
+                    }
+                    // Xac minh PIN cu bang cach derive key + thu giai ma ciphertext hien tai
+                    try {
+                        const oldKey = await NoteCrypto.deriveKey(oldPin, NoteCrypto.b64decode(sess.saltB64), sess.iter);
+                        await NoteCrypto.decryptPayload(oldKey, note.encryptedPayload);
+                    } catch {
+                        recordPinFail(noteId);
+                        pinModalError("Mã PIN hiện tại không chính xác.");
+                        return;
+                    }
+                    const enc = await NoteCrypto.createEncrypted(p1, { content: sess.content, history: sess.history });
+                    note.encryptedPayload = enc.payload;
+                    sess.key = enc.key; sess.saltB64 = enc.saltB64; sess.iter = enc.iter;
+                    sess.lastActiveAt = Date.now();
+                    clearPinFails(noteId);
+                    closePinModal();
+                    saveAllToDrive(false);
+
+                } else if (mode === "legacyChange") {
+                    const p1 = val("pinNew1"), p2 = val("pinNew2");
+                    if (!validNewPin(p1)) { pinModalError("Mã PIN phải dài 4-12 ký tự."); return; }
+                    if (p1 !== p2) { pinModalError("Hai lần nhập PIN không khớp."); return; }
+                    note.pinCode = p1;
+                    clearPinFails(noteId);
+                    closePinModal();
+                    saveAllToDrive(false);
+
+                } else if (mode === "legacyRemove") {
+                    const oldPin = val("pinOld");
+                    if (oldPin !== note.pinCode) {
+                        recordPinFail(noteId);
+                        pinModalError("Mã PIN hiện tại không chính xác.");
+                        return;
+                    }
+                    note.pinCode = "";
+                    unlockedIds.delete(noteId);
+                    clearPinFails(noteId);
+                    closePinModal();
+                    selectNote(noteId);
+                    saveAllToDrive(false);
+
+                } else if (mode === "remove") {
+                    const sess = unlockedSessions.get(noteId);
+                    if (!sess) { closePinModal(); return; }
+                    const oldPin = val("pinOld");
+                    try {
+                        const oldKey = await NoteCrypto.deriveKey(oldPin, NoteCrypto.b64decode(sess.saltB64), sess.iter);
+                        await NoteCrypto.decryptPayload(oldKey, note.encryptedPayload);
+                    } catch {
+                        recordPinFail(noteId);
+                        pinModalError("Mã PIN hiện tại không chính xác.");
+                        return;
+                    }
+                    // Giai ma ve dang thuong roi xoa session
+                    note.content = sess.content;
+                    note.history = sess.history;
+                    delete note.isEncrypted;
+                    delete note.pinCodeV;
+                    delete note.encryptedPayload;
+                    delete note.pinCode;
+                    unlockedSessions.delete(noteId);
+                    clearPinFails(noteId);
+                    closePinModal();
+                    selectNote(noteId);
+                    saveAllToDrive(false);
+                }
+            } catch (err) {
+                pinModalError("Có lỗi xảy ra: " + (err && err.message ? err.message : err));
+            }
+        }
+
+        // Ma hoa 1 note (plaintext -> V2) roi mo phien giai ma cho no
+        async function encryptNoteV2(note, pin, plainObj) {
+            const enc = await NoteCrypto.createEncrypted(pin, plainObj);
+            note.isEncrypted = true;
+            note.pinCodeV = 2;
+            note.encryptedPayload = enc.payload;
+            note.content = "";
+            note.history = [];
+            delete note.pinCode;
+            unlockedSessions.set(note.id, {
+                key: enc.key, saltB64: enc.saltB64, iter: enc.iter,
+                content: plainObj.content || "",
+                history: Array.isArray(plainObj.history) ? plainObj.history : [],
+                lastActiveAt: Date.now()
+            });
+        }
+
+        // Nâng cấp note PIN kieu cu (pinCode plaintext) -> ma hoa V2, giu 1 ban backup truoc khi chuyen
+        async function upgradeLegacyNoteToV2() {
+            const note = notes.find(n => n.id === currentNoteId);
+            if (!note || !note.pinCode || note.isEncrypted) return;
+            if (!NoteCrypto.available()) { alert("Trình duyệt không hỗ trợ Web Crypto (cần HTTPS)."); return; }
+            if (!confirm("Nâng cấp ghi chú này sang mã hóa V2?\nNội dung sẽ được mã hóa AES-GCM — kể cả khi mở trực tiếp notes.json trên Drive cũng không đọc được.\n(pinCode plaintext sẽ bị xóa, hệ thống tạo 1 bản backup trước khi chuyển đổi)")) return;
+            try {
+                const pin = note.pinCode; // PIN cu chinh la mat khau de ma hoa
+                await encryptNoteV2(note, pin, {
+                    content: note.content || "",
+                    history: Array.isArray(note.history) ? note.history : []
+                });
+                unlockedIds.delete(note.id);
+                flushSaveWithBackup();
+                selectNote(note.id);
+            } catch (err) {
+                alert("Nâng cấp thất bại: " + (err && err.message ? err.message : err));
+            }
+        }
+
+        // POST /notes?forceBackup=1: dam bao co 1 ban backup truoc khi chuyen doi
+        async function flushSaveWithBackup() {
+            saveState.dirty = true;
+            pendingSave = true;
+            clearTimeout(saveState.timer); saveState.timer = null;
+            clearTimeout(saveState.retryTimer); saveState.retryTimer = null;
+            // Tam thoi danh dau de flushSave dung query ?forceBackup=1
+            saveState.forceBackupNext = true;
+            await flushSave();
+        }
+
+        // Hanh dong trong modal quan ly PIN kieu cu
+        function legacyPinAction(action) {
+            const { noteId } = pinModalCtx || {};
+            if (!noteId) return;
+            closePinModal();
+            if (action === "upgrade") {
+                upgradeLegacyNoteToV2();
+            } else if (action === "change") {
+                openPinModal("legacyChange", noteId);
+            } else if (action === "remove") {
+                openPinModal("legacyRemove", noteId);
+            }
+        }
+
+        // Nut tren topbar: dat PIN / khoa ngay / mo khoa / quan ly
+        async function handleTopPinButton() {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
+            if (!NoteCrypto.available()) {
+                alert("Trình duyệt không hỗ trợ Web Crypto (cần kết nối HTTPS) — không thể mã hóa an toàn.");
+                return;
+            }
+
+            if (note.isEncrypted) {
+                if (unlockedSessions.has(note.id)) {
+                    // Khoa ngay: flush luu truoc de ciphertext moi nhat len Drive roi moi xoa key
+                    await saveAllToDrive(false);
+                    if (saveState.dirty && !confirm("Dữ liệu mới nhất chưa lưu được lên Drive.\nVẫn khóa và bỏ các thay đổi chưa lưu?")) return;
+                    lockNoteSession(note.id);
+                } else {
+                    document.getElementById("inputUnlockPin")?.focus();
+                }
+                return;
+            }
 
             if (note.pinCode) {
                 if (!unlockedIds.has(note.id)) {
                     document.getElementById("inputUnlockPin")?.focus();
                 } else {
-                    const choice = prompt("Ghi chú đang đặt mã PIN.\n- Nhấn OK (để trống) để KHÓA NGAY màn hình.\n- Nhập 'OFF' để GỠ BỎ mã PIN hoàn toàn.", "");
-                    if (choice === null) return;
-                    if (choice.trim().toUpperCase() === "OFF") {
-                        note.pinCode = "";
-                        unlockedIds.delete(note.id);
-                        saveAllToDrive(false);
-                    } else {
-                        unlockedIds.delete(note.id);
-                    }
-                    selectNote(note.id);
+                    openPinModal("legacy", note.id);
                 }
-            } else {
-                const pin = prompt("Nhập mã PIN (4-6 số) để khóa bảo vệ trang này:", "");
-                if (!pin || !pin.trim()) return;
-                note.pinCode = pin.trim();
-                unlockedIds.add(note.id);
-                selectNote(note.id);
-                saveAllToDrive(false);
+                return;
             }
+
+            openPinModal("set", note.id);
         }
 
-        function submitUnlockPin() {
+        document.getElementById("pinModalConfirm")?.addEventListener("click", handlePinModalConfirm);
+
+        // Mo khoa note V2: derive key tu PIN + salt -> giai ma -> giu phien trong RAM
+        async function tryUnlockV2(note, pin) {
+            const sess = await NoteCrypto.unlockPayload(note, pin);
+            unlockedSessions.set(note.id, {
+                key: sess.key, saltB64: sess.saltB64, iter: sess.iter,
+                content: sess.content, history: sess.history,
+                lastActiveAt: Date.now()
+            });
+            clearPinFails(note.id);
+        }
+
+        async function submitUnlockPin() {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
             const val = document.getElementById("inputUnlockPin").value.trim();
             const err = document.getElementById("unlockErrorMsg");
+            const wait = pinLockRemaining(note.id);
+            if (wait > 0) {
+                err.textContent = `Sai quá nhiều lần — thử lại sau ${Math.ceil(wait / 1000)} giây.`;
+                err.style.display = "block";
+                return;
+            }
+            if (!val) return;
+
+            if (note.isEncrypted) {
+                try {
+                    await tryUnlockV2(note, val);
+                    err.style.display = "none";
+                    selectNote(note.id);
+                } catch (e) {
+                    recordPinFail(note.id);
+                    err.textContent = "Mã PIN không chính xác";
+                    err.style.display = "block";
+                }
+                return;
+            }
+
+            // PIN kieu cu: so sanh plaintext
             if (val === note.pinCode) {
                 unlockedIds.add(note.id);
+                clearPinFails(note.id);
                 err.style.display = "none";
                 selectNote(note.id);
             } else {
+                recordPinFail(note.id);
                 err.textContent = "Mã PIN không chính xác!";
                 err.style.display = "block";
             }
@@ -1440,6 +2013,8 @@
 
         function deleteCurrentForever() {
             if (!currentNoteId || !confirm("Xóa vĩnh viễn trang này khỏi Google Drive?")) return;
+            unlockedSessions.delete(currentNoteId);
+            unlockedIds.delete(currentNoteId);
             notes = notes.filter(n => n.id !== currentNoteId);
             openTabIds = openTabIds.filter(id => id !== currentNoteId);
             saveAllToDrive(false);
@@ -1450,10 +2025,11 @@
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
             const body = document.getElementById("historyModalBody");
-            if (!note.history || note.history.length === 0) {
+            const hist = getNoteHistory(note);
+            if (hist.length === 0) {
                 body.innerHTML = `<p class="text-secondary small mb-0">Chưa có mốc lịch sử nào (bấm tổ hợp phím Ctrl + S khi soạn thảo để lưu mốc phiên bản).</p>`;
             } else {
-                body.innerHTML = note.history.map((h, idx) => `
+                body.innerHTML = hist.map((h, idx) => `
                     <div class="p-3 mb-2 rounded" style="background:#0c1411;border:1px solid #1a2722;">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="small fw-bold text-white">${escapeHtml(h.title)} <span class="text-secondary fw-normal">• ${escapeHtml(h.savedAt)}</span></span>
@@ -1468,9 +2044,10 @@
 
         function restoreHistoryVersion(idx) {
             const note = notes.find(n => n.id === currentNoteId);
-            if (!note || !note.history[idx]) return;
-            note.title = note.history[idx].title;
-            note.content = note.history[idx].content;
+            const hist = note ? getNoteHistory(note) : null;
+            if (!note || !hist || !hist[idx]) return;
+            note.title = hist[idx].title;
+            setNoteContent(note, hist[idx].content);
             note.updatedAt = new Date().toLocaleString("vi-VN");
             note.updatedAtIso = new Date().toISOString();
             bootstrap.Modal.getInstance(document.getElementById("historyModal"))?.hide();
@@ -1481,7 +2058,11 @@
         function exportCurrentFile(ext) {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
-            const plain = stripHtml(note.content);
+            if (isNoteLocked(note)) {
+                setSaveStatus(`<i class="bi bi-lock-fill text-warning me-1"></i> Hãy mở khóa ghi chú trước khi xuất file.`);
+                return;
+            }
+            const plain = stripHtml(getNoteContent(note));
             const text = ext === "md" ? `# ${note.title}\n\n${plain}` : `${note.title}\n\n${plain}`;
             const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
             const a = document.createElement("a");
@@ -1497,25 +2078,51 @@
 
         window.addEventListener("beforeunload", e => {
             if (!pendingSave) return;
-            // Thu day payload nho qua fetch keepalive; payload lon thi canh bao nhu cu
-            try {
-                const payloadText = JSON.stringify(buildSavePayload(false));
-                if (payloadText.length < 50 * 1024 && authToken) {
-                    fetch(`${API_BASE}/notes`, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "Authorization": `Bearer ${authToken}`
-                        },
-                        body: payloadText,
-                        keepalive: true
-                    }).catch(() => {});
-                    return;
-                }
-            } catch (_) { /* fallback xuong canh bao */ }
+            // Neu dang co phien giai ma V2: khong keepalive (payload can ma hoa async,
+            // va tranh gui plaintext) -> chi canh bao
+            if (unlockedSessions.size === 0) {
+                // Thu day payload nho qua fetch keepalive; payload lon thi canh bao nhu cu
+                try {
+                    const payloadText = JSON.stringify(buildSavePayloadSync());
+                    if (payloadText.length < 50 * 1024 && authToken) {
+                        fetch(`${API_BASE}/notes`, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "Authorization": `Bearer ${authToken}`
+                            },
+                            body: payloadText,
+                            keepalive: true
+                        }).catch(() => {});
+                        return;
+                    }
+                } catch (_) { /* fallback xuong canh bao */ }
+            }
             e.preventDefault();
             e.returnValue = "";
         });
+
+        // ---------- Tu dong khoa lai phien giai ma ----------
+        // 10 phut khong tuong tac tren note dang mo -> xoa session
+        setInterval(() => {
+            const now = Date.now();
+            for (const [id, s] of unlockedSessions) {
+                if (now - (s.lastActiveAt || 0) > IDLE_LOCK_MS) lockNoteSession(id);
+            }
+        }, 30000);
+
+        // Tab an qua 10 phut -> khoa toan bo phien giai ma
+        let hiddenSince = 0;
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) { hiddenSince = Date.now(); return; }
+            if (hiddenSince && Date.now() - hiddenSince > IDLE_LOCK_MS) lockAllSessions();
+            hiddenSince = 0;
+        });
+
+        // Moi tuong tac (click/go/go) gia han phien cua note dang mo
+        ["click", "keydown", "input"].forEach(ev =>
+            document.addEventListener(ev, () => touchNoteSession(currentNoteId), { passive: true })
+        );
 
         // Co mang lai -> thu luu ngay neu con du lieu chua luu
         window.addEventListener("online", () => {

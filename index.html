@@ -1058,6 +1058,21 @@
                             defaultLanguage: "plaintext"
                         },
                         extraPlugins: [MyUploadAdapterPlugin],
+                        image: {
+                            resizeUnit: "%",
+                            resizeOptions: [
+                                { name: "resizeImage:original", value: null, label: "100%" },
+                                { name: "resizeImage:25", value: "25", label: "25%" },
+                                { name: "resizeImage:50", value: "50", label: "50%" },
+                                { name: "resizeImage:75", value: "75", label: "75%" }
+                            ],
+                            toolbar: [
+                                "imageStyle:inline", "imageStyle:block", "imageStyle:side", "|",
+                                "resizeImage", "|",
+                                "toggleImageCaption", "imageTextAlternative"
+                            ],
+                            insert: { type: "block" }
+                        },
                         toolbar: [
                             "heading", "|",
                             "bold", "italic", "link", "uploadImage", "|",
@@ -1098,7 +1113,8 @@
                 const out = DOMPurify.sanitize(src, {
                     ALLOWED_TAGS: PURIFY_ALLOWED_TAGS,
                     ALLOWED_ATTR: ["href", "src", "alt", "title", "class", "colspan", "rowspan",
-                                   "start", "reversed", "width", "height", "style"],
+                                   "start", "reversed", "width", "height", "style",
+                                   "resizedWidth", "srcset", "sizes", "loading"],
                     // Giu https/mailto/tel/data:image (anh base64 cu), link tuong doi (#note:, /uploads/), ref mynotes-file://
                     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|mynotes-file|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i
                 });

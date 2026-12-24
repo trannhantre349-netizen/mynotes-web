@@ -743,9 +743,26 @@ html, body {
     line-height: 1.4;
 }
 
-/* ẨN TRIỆT ĐỂ THANH CÔNG CỤ CŨ VÀ THANH CĂN LỀ */
-.ck-image-toolbar, .ck.ck-balloon-panel, .bamboo-img-toolbar, #imageQuickResize, .image-quick-resize {
+/* ẨN TRIỆT ĐỂ THANH CÔNG CỤ CŨ (custom bamboo) — GIỮ LẠI balloon panel của CKEditor
+   (.ck-balloon-panel + .ck-image-toolbar) để resize/style ảnh, link, bảng vẫn hiện */
+.bamboo-img-toolbar, #imageQuickResize, .image-quick-resize {
     display: none !important;
+}
+
+/* --- ANH: dam bao khung co giãn + tay cam resize khong bi che --- */
+.ck-content .ck-widget { overflow: visible !important; }
+.ck-content figure.image,
+.ck-content .image { max-width: 100%; }
+.ck-content img {
+    max-width: 100%;
+    height: auto;
+}
+.ck-content .ck-widget__resizer {
+    z-index: 5;
+}
+.ck-content .ck-widget__resizer__handle {
+    width: 12px !important;
+    height: 12px !important;
 }
 
 /* POPUP CHỌN BIỂU TƯỢNG (ADD ICON) & KHUNG BÌNH LUẬN (ADD COMMENT) */

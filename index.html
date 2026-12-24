@@ -2,8 +2,17 @@
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>My Notes</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#080e0c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="My Notes" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -696,6 +705,119 @@
             unlockedIds.clear();
         }
 
+        // ---------- Offline store: IndexedDB mynotes_offline_v1 / store "state" ----------
+        // Snapshot { rev, scratchpad, notes, savedAt, isDirty }.
+        // BAT BUOC: note V2 chi luu ciphertext (encryptedPayload) — khong bao gio
+        // luu CryptoKey, PIN hay noi dung da giai ma.
+        const OfflineDB = {
+            db: null,
+            open() {
+                if (this.db) return Promise.resolve(this.db);
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open("mynotes_offline_v1", 1);
+                    req.onupgradeneeded = () => {
+                        req.result.createObjectStore("state", { keyPath: "k" });
+                    };
+                    req.onsuccess = () => { this.db = req.result; resolve(this.db); };
+                    req.onerror = () => reject(req.error);
+                });
+            },
+            async save(snapshot) {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction("state", "readwrite");
+                    tx.objectStore("state").put({ k: "snapshot", ...snapshot });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            },
+            async load() {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction("state", "readonly");
+                    const req = tx.objectStore("state").get("snapshot");
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error);
+                });
+            },
+            async clear() {
+                const db = await this.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction("state", "readwrite");
+                    tx.objectStore("state").clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            }
+        };
+
+        let lastOfflinePersist = 0;
+        let offlineCacheLoaded = false;
+
+        // Luu snapshot xuong IndexedDB (ghi ciphertext cho note V2 qua serializeNoteForWire).
+        // Duoc throttle de khong ghi qua nhieu khi go phim.
+        async function persistOfflineSnapshot() {
+            const now = Date.now();
+            if (now - lastOfflinePersist < 2000) return;
+            lastOfflinePersist = now;
+            try {
+                const notesWire = [];
+                for (const n of notes) notesWire.push(await serializeNoteForWire(n));
+                await OfflineDB.save({
+                    rev: saveState.currentRev,
+                    scratchpad: {
+                        text: document.getElementById("scratchpadInput").value,
+                        updatedAt: saveState.scratchpadStamp || null
+                    },
+                    notes: notesWire,
+                    savedAt: new Date().toISOString(),
+                    isDirty: Boolean(saveState.dirty || saveState.isSaving || pendingSave)
+                });
+            } catch (e) {
+                console.warn("Khong luu duoc snapshot offline:", e);
+            }
+        }
+
+        // Doc cache IndexedDB -> hien thi tuc thi (ke ca khi mat mang)
+        async function loadOfflineCache() {
+            try {
+                const snap = await OfflineDB.load();
+                if (!snap || !Array.isArray(snap.notes)) return false;
+                const store = {
+                    schemaVersion: 2,
+                    rev: typeof snap.rev === "number" ? snap.rev : 0,
+                    updatedAt: snap.savedAt || null,
+                    scratchpad: snap.scratchpad && typeof snap.scratchpad === "object" ? snap.scratchpad : { text: "", updatedAt: null },
+                    notes: snap.notes
+                };
+                applyServerStore(store);
+                saveState.currentRev = store.rev;
+                saveState.dirty = Boolean(snap.isDirty);
+                pendingSave = saveState.dirty;
+                offlineCacheLoaded = true;
+
+                // Khoi phuc tabs + render UI ngay (khong cho server)
+                const activeNotes = notes.filter(n => !n.deletedAt);
+                const validIds = new Set(activeNotes.map(n => n.id));
+                let savedTabs = [];
+                try { savedTabs = JSON.parse(localStorage.getItem(TABS_KEY) || "[]"); } catch (e) { savedTabs = []; }
+                openTabIds = (Array.isArray(savedTabs) ? savedTabs : [])
+                    .map(id => String(id))
+                    .filter(id => validIds.has(id));
+                openHomeView();
+
+                if (saveState.dirty) {
+                    // Co thay doi luc offline -> len lich dong bo (409 se bat modal xung dot)
+                    scheduleAutoSave();
+                }
+                setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Đang ngoại tuyến — dữ liệu tải từ bộ nhớ máy`);
+                return true;
+            } catch (e) {
+                console.warn("Khong doc duoc cache offline:", e);
+                return false;
+            }
+        }
+
         function escapeHtml(s) {
             return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
                 "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -737,6 +859,7 @@
 
         function sessionExpiredRedirect() {
             clearAllUnlocks();
+            OfflineDB.clear().catch(() => {}); // phien het han -> xoa sach ban sao luu offline
             [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
             sessionStorage.setItem(LOGIN_NOTICE_KEY, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
             window.location.href = "login.html";
@@ -754,7 +877,13 @@
         }
 
         function logout() {
+            // Con du lieu chua dong bo len Drive -> canh bao truoc khi xoa ban sao offline
+            if ((saveState.dirty || pendingSave) &&
+                !confirm("Còn dữ liệu chưa đồng bộ lên Drive.\nĐăng xuất sẽ xóa bản sao lưu ngoại tuyến trên máy này. Tiếp tục?")) {
+                return;
+            }
             clearAllUnlocks();
+            OfflineDB.clear().catch(() => {});
             [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
             window.location.href = "login.html";
         }
@@ -892,7 +1021,7 @@
             saveState.scratchpadStamp = sp && typeof sp.updatedAt === "string" ? sp.updatedAt : null;
         }
 
-        async function loadNotesFromDrive() {
+        async function loadNotesFromDrive(hasCache = false) {
             setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang đồng bộ...`);
             try {
                 const res = await apiFetch("/notes");
@@ -900,7 +1029,20 @@
                 const store = await res.json();
                 if (!res.ok || !store || store.error) throw new Error((store && store.error) || "Lỗi tải dữ liệu");
 
+                if (saveState.dirty) {
+                    // Dang co thay doi offline chua dong bo -> KHONG ghi de bang ban server,
+                    // chi day len Drive (baseRev cu -> 409 se mo modal xung dot)
+                    flushSave();
+                    if (!navigator.onLine) {
+                        setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Đang ngoại tuyến — đã lưu tạm trên máy`);
+                    } else {
+                        setSaveStatus(`<i class="bi bi-cloud-arrow-up text-info me-1"></i> Đang đồng bộ thay đổi ngoại tuyến...`);
+                    }
+                    return;
+                }
+
                 applyServerStore(store);
+                persistOfflineSnapshot(); // cap nhat cache offline theo ban server
 
                 const activeNotes = notes.filter(n => !n.deletedAt);
                 const validIds = new Set(activeNotes.map(n => n.id));
@@ -912,7 +1054,11 @@
                 setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã lưu`);
                 openHomeView();
             } catch (err) {
-                setSaveStatus(`<i class="bi bi-exclamation-triangle text-danger me-1"></i> ${escapeHtml(err.message)}`);
+                if (hasCache || offlineCacheLoaded) {
+                    setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Đang ngoại tuyến — đã lưu tạm trên máy`);
+                } else {
+                    setSaveStatus(`<i class="bi bi-exclamation-triangle text-danger me-1"></i> ${escapeHtml(err.message)}`);
+                }
             }
         }
 
@@ -971,7 +1117,9 @@
         function scheduleRetry() {
             saveState.retryCount += 1;
             const delay = RETRY_DELAYS[Math.min(saveState.retryCount - 1, RETRY_DELAYS.length - 1)];
-            setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Mất kết nối — sẽ tự thử lại (lần ${saveState.retryCount})`);
+            setSaveStatus(navigator.onLine
+                ? `<i class="bi bi-wifi-off text-warning me-1"></i> Mất kết nối — sẽ tự thử lại (lần ${saveState.retryCount})`
+                : `<i class="bi bi-wifi-off text-warning me-1"></i> Đang ngoại tuyến — đã lưu tạm trên máy`);
             clearTimeout(saveState.retryTimer);
             saveState.retryTimer = setTimeout(() => {
                 saveState.retryTimer = null;
@@ -1020,6 +1168,7 @@
                 saveState.backupStatus = data.backupStatus || null;
                 const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
                 pendingSave = saveState.dirty;
+                persistOfflineSnapshot(); // cap nhat cache offline sau khi luu thanh cong
                 if (!saveState.dirty) {
                     const bk = saveState.backupStatus === "failed" ? ` <span class="text-warning">(backup lỗi)</span>` : "";
                     setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã lưu ${timeStr}${bk}`);
@@ -1045,6 +1194,7 @@
             clearTimeout(saveState.retryTimer);
             saveState.retryTimer = null;
             setSaveStatus(`<i class="bi bi-pencil text-warning me-1"></i> Đang gõ...`);
+            persistOfflineSnapshot(); // luu tam xuong IndexedDB (throttle 2s)
             saveState.timer = setTimeout(() => {
                 saveState.timer = null;
                 flushSave();
@@ -2124,7 +2274,7 @@
             document.addEventListener(ev, () => touchNoteSession(currentNoteId), { passive: true })
         );
 
-        // Co mang lai -> thu luu ngay neu con du lieu chua luu
+        // Co mang lai -> thu luu ngay neu con du lieu chua luu; neu sach thi dong bo ban moi
         window.addEventListener("online", () => {
             if (saveState.dirty && !saveState.isSaving && !saveState.conflicted) {
                 clearTimeout(saveState.retryTimer);
@@ -2132,6 +2282,8 @@
                 clearTimeout(saveState.timer);
                 saveState.timer = null;
                 flushSave();
+            } else if (!saveState.dirty && !saveState.isSaving && !saveState.conflicted) {
+                loadNotesFromDrive(offlineCacheLoaded);
             }
         });
 
@@ -2149,8 +2301,26 @@
         (async function bootstrap() {
             warnIfSessionExpiringSoon();
             await initEditor();
-            await loadNotesFromDrive();
+            await OfflineDB.open().catch(() => {}); // IndexedDB co the khong kha dung
+            const hasCache = await loadOfflineCache();
+            await loadNotesFromDrive(hasCache);
         })();
+    </script>
+
+    <!-- PWA: toast cap nhat phien ban Service Worker -->
+    <div id="swUpdateToast" onclick="location.reload()" style="display:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1c2b26;border:1px solid rgba(46,216,144,.4);color:#e5f2ed;padding:10px 18px;border-radius:10px;font-size:.85rem;cursor:pointer;z-index:99999;box-shadow:0 8px 30px rgba(0,0,0,.6);">
+        <i class="bi bi-arrow-repeat me-1 text-success"></i>Có phiên bản mới — bấm để cập nhật
+    </div>
+    <script>
+        if ("serviceWorker" in navigator) {
+            const hadController = !!navigator.serviceWorker.controller;
+            navigator.serviceWorker.register("sw.js").catch(() => {});
+            navigator.serviceWorker.addEventListener("controllerchange", () => {
+                if (!hadController) return; // lan cai dat dau tien khong can thong bao
+                const t = document.getElementById("swUpdateToast");
+                if (t) t.style.display = "block";
+            });
+        }
     </script>
 </body>
 </html>

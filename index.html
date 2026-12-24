@@ -144,7 +144,9 @@
             <div class="notion-search-bar" onclick="document.getElementById('sidebarSearchInput').focus()">
                 <i class="bi bi-search text-secondary me-2" style="font-size:0.8rem;"></i>
                 <input type="text" id="sidebarSearchInput" class="bg-transparent border-0 text-light w-100 p-0"
-                       style="outline:none;font-size:0.82rem;" placeholder="Tìm kiếm..." autocomplete="off" spellcheck="false" oninput="renderSidebar()" />
+                       style="outline:none;font-size:0.82rem;" placeholder="Tìm kiếm..." autocomplete="off" spellcheck="false"
+                       data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                       oninput="sidebarSearchDirty = true; renderSidebar()" />
                 <span class="shortcut-badge ms-1">Ctrl+K</span>
             </div>
 
@@ -640,6 +642,9 @@
         document.getElementById("headerUserLabel").innerHTML = `<i class="bi bi-person-circle text-success me-1"></i>${escapeHtml(displayUser)}`;
         document.getElementById("welcomeGreeting").textContent = `Xin chào, ${displayUser}`;
         document.getElementById("scratchpadInput").value = localStorage.getItem(SCRATCH_KEY) || "";
+        // Reset o tim kiem: tranh autofill trinh duyet (vd 'TNhan') loc mat toan bo danh sach
+        const _sideSearchInit = document.getElementById("sidebarSearchInput");
+        if (_sideSearchInit) _sideSearchInit.value = "";
 
         let notes = [];
         let openTabIds = [];
@@ -648,6 +653,7 @@
         let sidebarMode = "all";
         let navActive = "home";      // 'home' | 'all' | 'trash' — muc sidebar dang sang
         let allListOpen = true;      // trang thai xổ/thu gon danh sach "Tất cả ghi chú"
+        let sidebarSearchDirty = false; // user da chu dong go tim kiem (phan biet autofill)
         let unlockedIds = new Set();
         let editorInstance = null;
         let isSettingEditorData = false;
@@ -1802,9 +1808,14 @@
             html += `<div class="section-label d-flex justify-content-between align-items-center">WORKSPACE PAGES
                 <button type="button" class="btn btn-sm btn-link p-0 text-success text-decoration-none" style="font-size:0.7rem;font-weight:600;" onclick="addExtPage()">+ Thêm page</button></div>`;
             html += extPages.map(extPageRow).join("");
-            html += regular.length > 0
-                ? regular.map(n => renderSidebarRow(n)).join("")
-                : `<div class="small text-secondary px-2 py-2">Chưa có trang ghi chú nào.</div>`;
+            if (regular.length > 0) {
+                html += regular.map(n => renderSidebarRow(n)).join("");
+            } else if (extPages.length === 0) {
+                // Chi bao trong khi thuc su khong co gi (da xoa bo loc)
+                html += kw
+                    ? `<div class="small text-secondary px-2 py-2">Không có kết quả phù hợp bộ lọc "${escapeHtml(kw)}".</div>`
+                    : `<div class="small text-secondary px-2 py-2">Chưa có trang ghi chú nào.</div>`;
+            }
             container.innerHTML = html;
         }
 
@@ -3439,6 +3450,14 @@
         });
 
         (async function bootstrap() {
+            // Autofill co the xay ra SAU khi script chay -> don lai neu user chua go gi
+            window.addEventListener("load", () => {
+                const i = document.getElementById("sidebarSearchInput");
+                if (i && !sidebarSearchDirty && i.value) {
+                    i.value = "";
+                    renderSidebar();
+                }
+            });
             warnIfSessionExpiringSoon();
             await initEditor();
             await OfflineDB.open().catch(() => {}); // IndexedDB co the khong kha dung

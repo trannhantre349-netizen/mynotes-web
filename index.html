@@ -143,9 +143,10 @@
 
             <div class="notion-search-bar" onclick="document.getElementById('sidebarSearchInput').focus()">
                 <i class="bi bi-search text-secondary me-2" style="font-size:0.8rem;"></i>
-                <input type="text" id="sidebarSearchInput" class="bg-transparent border-0 text-light w-100 p-0"
+                <input type="search" id="sidebarSearchInput" name="sidebar_note_filter_x" class="bg-transparent border-0 text-light w-100 p-0"
                        style="outline:none;font-size:0.82rem;" placeholder="Tìm kiếm..." autocomplete="off" spellcheck="false"
                        data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                       readonly onfocus="this.removeAttribute('readonly')" onpointerdown="this.removeAttribute('readonly')"
                        oninput="sidebarSearchDirty = true; renderSidebar()" />
                 <span class="shortcut-badge ms-1">Ctrl+K</span>
             </div>
@@ -1767,7 +1768,10 @@
 
         function renderSidebar() {
             renderSidebarTagBar();
-            const kw = document.getElementById("sidebarSearchInput").value.toLowerCase();
+            // Chi tin gia tri o tim kiem khi user DA GO that — trinh duyet autofill
+            // (readonly chan ghi nhung van co the hien text an) bi bo qua hoan toan
+            const _si = document.getElementById("sidebarSearchInput");
+            const kw = (sidebarSearchDirty && _si ? _si.value : "").toLowerCase();
             const activeNotes = notes.filter(n => !n.deletedAt)
                 .filter(n => !sidebarTagFilter || (n.tags || []).includes(sidebarTagFilter));
             const trashNotes = notes.filter(n => n.deletedAt);

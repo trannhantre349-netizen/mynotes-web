@@ -497,8 +497,24 @@
 
     <script>
         const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
-        const AUTH_KEY = "mynotes_auth_password_v2";
+        const AUTH_KEY = "mynotes_session_token_v3";
+        const EXP_KEY = "mynotes_session_exp_v3";
         const USER_KEY = "mynotes_username_v2";
+        const LEGACY_AUTH_KEY = "mynotes_auth_password_v2";
+        const LOGIN_NOTICE_KEY = "mynotes_login_notice";
+
+        // Don key cu tung luu password tho
+        localStorage.removeItem(LEGACY_AUTH_KEY);
+        sessionStorage.removeItem(LEGACY_AUTH_KEY);
+
+        // Hien thi notice (vd: vua bi redirect do phien het han) roi xoa ngay
+        const savedNotice = sessionStorage.getItem(LOGIN_NOTICE_KEY);
+        if (savedNotice) {
+            sessionStorage.removeItem(LOGIN_NOTICE_KEY);
+            const eb = document.getElementById('errorBox');
+            eb.innerHTML = `<i class="bi bi-info-circle me-1"></i> ${savedNotice}`;
+            eb.style.display = 'block';
+        }
 
         const bodyEl = document.body;
         const cordRope = document.getElementById('cordRope');
@@ -636,25 +652,26 @@
             btn.disabled = true;
             btn.textContent = 'Signing in...';
 
+            const remember = document.getElementById('chkRemember').checked;
             try {
                 const res = await fetch(`${API_BASE}/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password })
+                    body: JSON.stringify({ password, remember })
                 });
                 const data = await res.json();
-                if (!res.ok || !data.ok) {
-                    throw new Error(data.error || 'Sai mật khẩu đăng nhập!');
+                if (!res.ok || !data.ok || !data.token) {
+                    throw new Error(data.error || 'Đăng nhập thất bại!');
                 }
 
+                // Luu session token (KHONG luu password), xoa key o storage con lai tranh lech token
+                const tokenStore = remember ? localStorage : sessionStorage;
+                const otherStore = remember ? sessionStorage : localStorage;
+                otherStore.removeItem(AUTH_KEY);
+                otherStore.removeItem(EXP_KEY);
+                tokenStore.setItem(AUTH_KEY, data.token);
+                tokenStore.setItem(EXP_KEY, String(data.expiresAt));
                 localStorage.setItem(USER_KEY, username);
-                if (document.getElementById('chkRemember').checked) {
-                    localStorage.setItem(AUTH_KEY, password);
-                    sessionStorage.removeItem(AUTH_KEY);
-                } else {
-                    sessionStorage.setItem(AUTH_KEY, password);
-                    localStorage.removeItem(AUTH_KEY);
-                }
                 window.location.href = 'index.html';
             } catch (err) {
                 bodyEl.classList.add('is-on');

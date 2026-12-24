@@ -169,6 +169,9 @@
                     <span id="autoSaveStatusText" class="text-secondary small me-1" style="font-size: 0.75rem;">
                         <i class="bi bi-cloud-check text-success me-1"></i> Đã lưu
                     </span>
+                    <button type="button" class="btn btn-sm btn-link p-1 text-secondary" onclick="manualReloadNotes()" title="Tải lại bản mới nhất từ Drive">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
 
                     <div id="noteTopActions" class="d-flex align-items-center gap-2" style="display:none !important;">
                         <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" id="btnTopPinLock" onclick="handleTopPinButton()" title="Khóa mã PIN">
@@ -214,6 +217,11 @@
                                 onclick="createNewNote()">
                             <i class="bi bi-plus-lg me-1"></i>Tạo ghi chú mới
                         </button>
+                    </div>
+
+                    <div id="trashCleanupBanner" class="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between mb-3" style="display:none !important;">
+                        <span><i class="bi bi-trash3 me-1"></i><span id="trashCleanupText"></span></span>
+                        <button type="button" class="btn btn-sm btn-warning py-0 px-2 fw-semibold" onclick="cleanupOldTrash()">Dọn ngay</button>
                     </div>
 
                     <div class="row g-3 mb-4">
@@ -383,6 +391,7 @@
                         <input type="url" id="customCoverInput" class="form-control" placeholder="https://..." />
                         <button class="btn btn-success" type="button" onclick="setCoverUrl(document.getElementById('customCoverInput').value)">Áp dụng</button>
                     </div>
+                    <div id="coverUrlError" class="text-danger small mt-2" style="display:none;">URL không hợp lệ — chỉ nhận http(s):// hoặc /uploads/...</div>
                 </div>
             </div>
         </div>
@@ -398,13 +407,46 @@
                 </div>
                 <div class="modal-body">
                     <label class="small text-secondary mb-1">Đường dẫn hình nền (để trống để tắt nền):</label>
-                    <input type="url" id="customBgInput" class="form-control form-control-sm mb-3" placeholder="https://..." />
+                    <input type="url" id="customBgInput" class="form-control form-control-sm mb-1" placeholder="https://..." />
+                    <div id="bgUrlError" class="text-danger small mb-2" style="display:none;">URL không hợp lệ — chỉ nhận http(s):// hoặc /uploads/...</div>
                     <label class="small text-secondary mb-1">Độ tối lớp phủ chữ (<span id="bgOpacityVal">0.78</span>):</label>
                     <input type="range" class="form-range mb-3" id="bgOpacityRange" min="0.35" max="0.95" step="0.05" value="0.78"
                            oninput="document.getElementById('bgOpacityVal').textContent=this.value" />
                     <div class="d-flex justify-content-between">
                         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyWallpaper('', 0.78)">Gỡ ảnh nền</button>
                         <button type="button" class="btn btn-sm btn-success" onclick="applyWallpaper(document.getElementById('customBgInput').value, document.getElementById('bgOpacityRange').value)">Lưu hình nền</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL XUNG ĐỘT DỮ LIỆU (409) -->
+    <div class="modal fade" id="conflictModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bamboo-modal-content">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-arrow-left-right text-warning me-2"></i>Xung đột dữ liệu</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3">
+                        Ghi chú đã bị thay đổi từ một thiết bị khác (PC/iPhone) trong lúc bạn đang soạn.
+                        Chọn cách xử lý để tránh mất dữ liệu:
+                    </p>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="resolveConflictKeepCopy()">
+                            <i class="bi bi-files me-1"></i>Tạo bản sao ghi chú đang sửa & tải bản mới
+                            <span class="d-block text-dark" style="font-size:0.7rem;">Khuyên dùng — giữ cả bản local lẫn bản trên Drive</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="resolveConflictReload()">
+                            <i class="bi bi-cloud-download me-1"></i>Tải bản mới nhất từ Drive
+                            <span class="d-block text-secondary" style="font-size:0.7rem;">Thay đổi chưa lưu trên máy này sẽ bị bỏ</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="resolveConflictForce()">
+                            <i class="bi bi-exclamation-octagon me-1"></i>Ghi đè bản trên Drive
+                            <span class="d-block text-secondary" style="font-size:0.7rem;">Thay đổi từ thiết bị khác sẽ bị mất</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -429,12 +471,25 @@
 
     <script>
         const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
-        const AUTH_KEY = "mynotes_auth_password_v2";
+        const AUTH_KEY = "mynotes_session_token_v3";
+        const EXP_KEY = "mynotes_session_exp_v3";
         const USER_KEY = "mynotes_username_v2";
         const SCRATCH_KEY = "mynotes_scratchpad_v2";
+        const TABS_KEY = "mynotes_open_tabs_v2";
+        const LEGACY_AUTH_KEY = "mynotes_auth_password_v2";
+        const LOGIN_NOTICE_KEY = "mynotes_login_notice";
+
+        // Don key cu tung luu password tho
+        localStorage.removeItem(LEGACY_AUTH_KEY);
+        sessionStorage.removeItem(LEGACY_AUTH_KEY);
 
         const authToken = localStorage.getItem(AUTH_KEY) || sessionStorage.getItem(AUTH_KEY) || "";
-        if (!authToken) {
+        const sessionExpMs = Number(localStorage.getItem(EXP_KEY) || sessionStorage.getItem(EXP_KEY) || 0);
+        if (!authToken || (sessionExpMs && sessionExpMs <= Date.now())) {
+            [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
+            sessionStorage.setItem(LOGIN_NOTICE_KEY, authToken
+                ? "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."
+                : "Vui lòng đăng nhập để sử dụng My Notes.");
             window.location.href = "login.html";
         }
 
@@ -451,13 +506,50 @@
         let unlockedIds = new Set();
         let editorInstance = null;
         let isSettingEditorData = false;
-        let autoSaveTimer = null;
         let pendingSave = false;
+
+        // Bo dieu phoi luu duy nhat: chong request chong nhau, retry backoff, xu ly 409
+        const RETRY_DELAYS = [3000, 6000, 15000, 30000];
+        const saveState = {
+            isSaving: false,
+            dirty: false,
+            timer: null,
+            retryCount: 0,
+            retryTimer: null,
+            currentRev: 0,
+            conflicted: false,
+            forceNext: false,
+            backupStatus: null,
+            scratchpadStamp: null
+        };
+        window.__conflictServer = null;
 
         function escapeHtml(s) {
             return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
                 "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
             }[c]));
+        }
+
+        function sanitizeImageUrl(url) {
+            const u = String(url || "").trim();
+            if (/^https?:\/\//i.test(u)) return u;
+            if (/^\/uploads\/[^\\"\n\r<>]+$/.test(u) && !u.includes("..")) return u;
+            return "";
+        }
+
+        function escapeCssUrl(url) {
+            return String(url)
+                .replace(/\\/g, "\\\\")
+                .replace(/"/g, "\\\"")
+                .replace(/'/g, "\\'")
+                .replace(/\(/g, "\\(")
+                .replace(/\)/g, "\\)")
+                .replace(/[\n\r\f]/g, "\\a ");
+        }
+
+        function showUrlError(elId, show) {
+            const el = document.getElementById(elId);
+            if (el) el.style.display = show ? "block" : "none";
         }
 
         function stripHtml(html) {
@@ -471,10 +563,39 @@
             if (el) el.innerHTML = html;
         }
 
-        function logout() {
-            localStorage.removeItem(AUTH_KEY);
-            sessionStorage.removeItem(AUTH_KEY);
+        function sessionExpiredRedirect() {
+            [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
+            sessionStorage.setItem(LOGIN_NOTICE_KEY, "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
             window.location.href = "login.html";
+        }
+
+        // Fetch toi Worker, tu gan Bearer token va bat chung 401 -> ve trang login
+        async function apiFetch(path, options = {}) {
+            if (!authToken) { sessionExpiredRedirect(); return null; }
+            const res = await fetch(`${API_BASE}${path}`, {
+                ...options,
+                headers: { ...(options.headers || {}), "Authorization": `Bearer ${authToken}` }
+            });
+            if (res.status === 401) { sessionExpiredRedirect(); return null; }
+            return res;
+        }
+
+        function logout() {
+            [localStorage, sessionStorage].forEach(s => { s.removeItem(AUTH_KEY); s.removeItem(EXP_KEY); });
+            window.location.href = "login.html";
+        }
+
+        // Canh bao nhe khi phien con < 48h (khong chan thao tac)
+        function warnIfSessionExpiringSoon() {
+            const remain = sessionExpMs - Date.now();
+            if (!sessionExpMs || remain <= 0) return;
+            if (remain < 48 * 3600 * 1000) {
+                const statusEl = document.getElementById("autoSaveStatusText");
+                if (statusEl) {
+                    statusEl.insertAdjacentHTML("afterend",
+                        `<span class="text-warning small ms-2" style="font-size:0.75rem;"><i class="bi bi-exclamation-triangle me-1"></i>Phiên đăng nhập sắp hết hạn</span>`);
+                }
+            }
         }
 
         function toggleSidebar() {
@@ -483,6 +604,8 @@
 
         function saveScratchpadLocal() {
             localStorage.setItem(SCRATCH_KEY, document.getElementById("scratchpadInput").value);
+            saveState.scratchpadStamp = new Date().toISOString();
+            scheduleAutoSave();
         }
 
         function convertScratchpadToNote() {
@@ -533,37 +656,64 @@
             }
         }
 
+        function normalizeNote(n) {
+            return {
+                ...n,
+                id: String(n.id || Date.now()),
+                icon: n.icon || "📝",
+                title: n.title || "Untitled",
+                content: n.content || "",
+                coverUrl: sanitizeImageUrl(n.coverUrl),
+                backgroundUrl: sanitizeImageUrl(n.backgroundUrl),
+                backgroundOpacity: n.backgroundOpacity || 0.78,
+                fontType: n.fontType || "sans",
+                pinned: Boolean(n.pinned),
+                pinCode: n.pinCode || "",
+                deletedAt: n.deletedAt || null,
+                deletedAtIso: n.deletedAtIso || "",
+                createdAt: n.createdAt || n.updatedAtIso || new Date().toISOString(),
+                updatedAt: n.updatedAt || new Date().toLocaleString("vi-VN"),
+                updatedAtIso: n.updatedAtIso || "",
+                history: Array.isArray(n.history) ? n.history : []
+            };
+        }
+
+        // Ap dung store { rev, scratchpad, notes } tu server vao UI
+        // Tuong thich nguoc: neu server cu van tra mang [...] thi van doc duoc
+        function applyServerStore(store) {
+            if (Array.isArray(store)) {
+                notes = store.map(normalizeNote);
+                saveState.currentRev = 0;
+                return;
+            }
+            notes = (store && Array.isArray(store.notes) ? store.notes : []).map(normalizeNote);
+            saveState.currentRev = store && typeof store.rev === "number" ? store.rev : 0;
+            const sp = store && store.scratchpad && typeof store.scratchpad === "object" ? store.scratchpad : null;
+            const serverSp = sp && typeof sp.text === "string" ? sp.text : "";
+            const localSp = localStorage.getItem(SCRATCH_KEY) || "";
+            const spText = serverSp || localSp; // migrate: server trong nhung local co -> giu ban local
+            document.getElementById("scratchpadInput").value = spText;
+            localStorage.setItem(SCRATCH_KEY, spText);
+            saveState.scratchpadStamp = sp && typeof sp.updatedAt === "string" ? sp.updatedAt : null;
+        }
+
         async function loadNotesFromDrive() {
             setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang đồng bộ...`);
             try {
-                const res = await fetch(`${API_BASE}/notes`, {
-                    headers: { "Authorization": `Bearer ${authToken}` }
-                });
-                if (res.status === 401) {
-                    logout();
-                    return;
-                }
-                const data = await res.json();
-                if (!res.ok || data.error) throw new Error(data.error || "Lỗi tải dữ liệu");
+                const res = await apiFetch("/notes");
+                if (!res) return;
+                const store = await res.json();
+                if (!res.ok || !store || store.error) throw new Error((store && store.error) || "Lỗi tải dữ liệu");
 
-                notes = (Array.isArray(data) ? data : []).map(n => ({
-                    id: String(n.id || Date.now()),
-                    icon: n.icon || "📝",
-                    title: n.title || "Untitled",
-                    content: n.content || "",
-                    coverUrl: n.coverUrl || "",
-                    backgroundUrl: n.backgroundUrl || "",
-                    backgroundOpacity: n.backgroundOpacity || 0.78,
-                    fontType: n.fontType || "sans",
-                    pinned: Boolean(n.pinned),
-                    pinCode: n.pinCode || "",
-                    deletedAt: n.deletedAt || null,
-                    updatedAt: n.updatedAt || new Date().toLocaleString("vi-VN"),
-                    history: Array.isArray(n.history) ? n.history : []
-                }));
+                applyServerStore(store);
 
                 const activeNotes = notes.filter(n => !n.deletedAt);
-                openTabIds = activeNotes.slice(0, 4).map(n => n.id);
+                const validIds = new Set(activeNotes.map(n => n.id));
+                let savedTabs = [];
+                try { savedTabs = JSON.parse(localStorage.getItem(TABS_KEY) || "[]"); } catch (e) { savedTabs = []; }
+                openTabIds = (Array.isArray(savedTabs) ? savedTabs : [])
+                    .map(id => String(id))
+                    .filter(id => validIds.has(id));
                 setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã lưu`);
                 openHomeView();
             } catch (err) {
@@ -571,10 +721,103 @@
             }
         }
 
-        async function saveAllToDrive(createSnapshot = false) {
-            clearTimeout(autoSaveTimer);
-            pendingSave = false;
+        // Dung payload gui len server: { baseRev, scratchpad, notes, force? }
+        function buildSavePayload(force = false) {
+            const spText = document.getElementById("scratchpadInput").value;
+            const payload = {
+                baseRev: saveState.currentRev,
+                scratchpad: {
+                    text: spText,
+                    updatedAt: saveState.scratchpadStamp || null
+                },
+                notes: notes
+            };
+            if (force) payload.force = true;
+            return payload;
+        }
 
+        function scheduleRetry() {
+            saveState.retryCount += 1;
+            const delay = RETRY_DELAYS[Math.min(saveState.retryCount - 1, RETRY_DELAYS.length - 1)];
+            setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Mất kết nối — sẽ tự thử lại (lần ${saveState.retryCount})`);
+            clearTimeout(saveState.retryTimer);
+            saveState.retryTimer = setTimeout(() => {
+                saveState.retryTimer = null;
+                flushSave();
+            }, delay);
+        }
+
+        // Bo luu duy nhat: khong cho 2 request POST chong nhau
+        async function flushSave() {
+            if (saveState.isSaving || saveState.conflicted || !saveState.dirty) return;
+            saveState.isSaving = true;
+            saveState.dirty = false;
+            pendingSave = true;
+
+            const payloadText = JSON.stringify(buildSavePayload(saveState.forceNext));
+            saveState.forceNext = false;
+
+            setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang lưu...`);
+            try {
+                const res = await apiFetch("/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: payloadText
+                });
+                if (!res) { saveState.dirty = true; return; } // apiFetch da redirect login
+
+                if (res.status === 409) {
+                    const data = await res.json().catch(() => ({}));
+                    enterConflictState(data);
+                    return;
+                }
+
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data || data.error) {
+                    const msg = (data && data.error) || `Lưu thất bại (${res.status})`;
+                    if (res.status >= 500) throw new Error(msg); // 5xx -> retry
+                    saveState.dirty = true; // 4xx: khong retry tu dong, giu pendingSave
+                    setSaveStatus(`<i class="bi bi-exclamation-triangle text-danger me-1"></i> ${escapeHtml(msg)}`);
+                    return;
+                }
+
+                saveState.currentRev = typeof data.rev === "number" ? data.rev : saveState.currentRev;
+                saveState.retryCount = 0;
+                saveState.backupStatus = data.backupStatus || null;
+                const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+                pendingSave = saveState.dirty;
+                if (!saveState.dirty) {
+                    const bk = saveState.backupStatus === "failed" ? ` <span class="text-warning">(backup lỗi)</span>` : "";
+                    setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã lưu ${timeStr}${bk}`);
+                }
+            } catch (err) {
+                saveState.dirty = true;
+                pendingSave = true;
+                scheduleRetry();
+            } finally {
+                saveState.isSaving = false;
+                // Neu co edit moi trong luc dang luu -> len lich luu tiep
+                if (saveState.dirty && !saveState.conflicted && !saveState.timer && !saveState.retryTimer) {
+                    scheduleAutoSave();
+                }
+            }
+        }
+
+        function scheduleAutoSave() {
+            saveState.dirty = true;
+            pendingSave = true;
+            if (saveState.conflicted) return; // dung cho user xu ly xung dot
+            clearTimeout(saveState.timer);
+            clearTimeout(saveState.retryTimer);
+            saveState.retryTimer = null;
+            setSaveStatus(`<i class="bi bi-pencil text-warning me-1"></i> Đang gõ...`);
+            saveState.timer = setTimeout(() => {
+                saveState.timer = null;
+                flushSave();
+            }, 3000);
+        }
+
+        async function saveAllToDrive(createSnapshot = false) {
             if (createSnapshot && currentNoteId) {
                 const cur = notes.find(n => n.id === currentNoteId);
                 if (cur && !cur.deletedAt) {
@@ -585,39 +828,153 @@
                             title: cur.title,
                             content: cur.content
                         });
-                        cur.history = cur.history.slice(0, 12);
+                        cur.history = cur.history.slice(0, 10);
                     }
                 }
             }
-
-            setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang lưu...`);
-            try {
-                const res = await fetch(`${API_BASE}/notes`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${authToken}`
-                    },
-                    body: JSON.stringify(notes)
-                });
-                if (res.status === 401) {
-                    logout();
-                    return;
-                }
-                const data = await res.json();
-                if (!res.ok || data.error) throw new Error(data.error || "Lưu thất bại");
-                const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-                setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã lưu ${timeStr}`);
-            } catch (err) {
-                setSaveStatus(`<i class="bi bi-wifi-off text-warning me-1"></i> Lỗi lưu: ${escapeHtml(err.message)}`);
-            }
+            clearTimeout(saveState.timer);
+            saveState.timer = null;
+            clearTimeout(saveState.retryTimer);
+            saveState.retryTimer = null;
+            saveState.dirty = true;
+            pendingSave = true;
+            await flushSave();
         }
 
-        function scheduleAutoSave() {
+        // ---------- Xu ly 409 Conflict ----------
+        function enterConflictState(data) {
+            saveState.conflicted = true;
+            saveState.isSaving = false;
             pendingSave = true;
-            clearTimeout(autoSaveTimer);
-            setSaveStatus(`<i class="bi bi-pencil text-warning me-1"></i> Đang gõ...`);
-            autoSaveTimer = setTimeout(() => saveAllToDrive(false), 1200);
+            window.__conflictServer = {
+                rev: typeof data.serverRev === "number" ? data.serverRev : 0,
+                store: data.serverData || null
+            };
+            setSaveStatus(`<i class="bi bi-arrow-left-right text-warning me-1"></i> Xung đột dữ liệu — cần chọn cách xử lý`);
+            const modalEl = document.getElementById("conflictModal");
+            if (modalEl) new bootstrap.Modal(modalEl).show();
+        }
+
+        function hideConflictModal() {
+            bootstrap.Modal.getInstance(document.getElementById("conflictModal"))?.hide();
+        }
+
+        // Lua chon 1: sao chep note dang mo thanh "(Ban xung dot)", tai ban moi tu server
+        function resolveConflictKeepCopy() {
+            const srv = window.__conflictServer;
+            if (!srv || !srv.store) return;
+            const localCur = notes.find(n => n.id === currentNoteId);
+            const localSp = document.getElementById("scratchpadInput").value;
+            const srvSp = srv.store.scratchpad && typeof srv.store.scratchpad.text === "string" ? srv.store.scratchpad.text : "";
+
+            applyServerStore(srv.store);
+            saveState.currentRev = srv.rev;
+
+            let copyId = null;
+            if (localCur) {
+                const copy = normalizeNote(JSON.parse(JSON.stringify(localCur)));
+                copyId = "conflict-" + Date.now().toString(36);
+                copy.id = copyId;
+                copy.title = (localCur.title || "Untitled") + " (Bản xung đột)";
+                copy.deletedAt = null;
+                copy.deletedAtIso = "";
+                copy.pinned = false;
+                copy.createdAt = new Date().toISOString();
+                copy.updatedAt = new Date().toLocaleString("vi-VN");
+                copy.updatedAtIso = new Date().toISOString();
+                copy.history = [];
+                notes.unshift(copy);
+            }
+            // Giu scratchpad local neu khac server
+            if (localSp && localSp !== srvSp) {
+                document.getElementById("scratchpadInput").value = localSp;
+                saveState.scratchpadStamp = new Date().toISOString();
+            }
+            openTabIds = openTabIds.filter(id => notes.some(n => n.id === id));
+
+            saveState.conflicted = false;
+            saveState.dirty = true;
+            pendingSave = true;
+            hideConflictModal();
+            if (copyId) selectNote(copyId); else openHomeView();
+            flushSave();
+        }
+
+        // Lua chon 2: tai ban moi nhat tu Drive (bo thay doi chua luu)
+        async function resolveConflictReload() {
+            hideConflictModal();
+            await manualReloadNotes(true);
+        }
+
+        // Lua chon 3: ghi de len Drive bang du lieu local (force)
+        function resolveConflictForce() {
+            if (!confirm("GHI ĐÈ dữ liệu trên Drive bằng phiên bản trên thiết bị này?\nThay đổi từ thiết bị khác sẽ bị mất.")) return;
+            saveState.forceNext = true;
+            saveState.conflicted = false;
+            pendingSave = true;
+            hideConflictModal();
+            flushSave();
+        }
+
+        // Nut "Tai lai" tren topbar: chu dong keo ban moi tu Drive
+        async function manualReloadNotes(skipConfirm = false) {
+            if (!skipConfirm && (saveState.dirty || saveState.isSaving) &&
+                !confirm("Có thay đổi chưa lưu — tải lại sẽ mất chúng. Tiếp tục?")) return;
+            setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang tải...`);
+            const res = await apiFetch("/notes");
+            if (!res) return;
+            const store = await res.json();
+            if (!res.ok || !store || store.error) {
+                setSaveStatus(`<i class="bi bi-exclamation-triangle text-danger me-1"></i> ${escapeHtml((store && store.error) || "Tải thất bại")}`);
+                return;
+            }
+            applyServerStore(store);
+            saveState.currentRev = typeof store.rev === "number" ? store.rev : 0;
+            saveState.conflicted = false;
+            saveState.dirty = false;
+            saveState.retryCount = 0;
+            pendingSave = false;
+            clearTimeout(saveState.timer); saveState.timer = null;
+            clearTimeout(saveState.retryTimer); saveState.retryTimer = null;
+            openTabIds = openTabIds.filter(id => notes.some(n => n.id === id));
+            if (currentNoteId && !notes.some(n => n.id === currentNoteId)) {
+                currentNoteId = null;
+                isHomeView = true;
+            }
+            if (isHomeView) { openHomeView(); } else { selectNote(currentNoteId); }
+            setSaveStatus(`<i class="bi bi-cloud-check text-success me-1"></i> Đã tải lại`);
+        }
+
+        // ---------- Don rac thung rac > 30 ngay ----------
+        function noteDeletedTime(n) {
+            if (n.deletedAtIso) {
+                const t = Date.parse(n.deletedAtIso);
+                if (!isNaN(t)) return t;
+            }
+            const m = String(n.deletedAt || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[^\d]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime();
+            return NaN;
+        }
+
+        function oldTrashNotes() {
+            const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+            return notes.filter(n => n.deletedAt && !isNaN(noteDeletedTime(n)) && noteDeletedTime(n) < cutoff);
+        }
+
+        function cleanupOldTrash() {
+            const doomed = oldTrashNotes();
+            if (!doomed.length) {
+                document.getElementById("trashCleanupBanner").style.setProperty("display", "none", "important");
+                return;
+            }
+            if (!confirm(`Xóa vĩnh viễn ${doomed.length} ghi chú trong thùng rác đã quá 30 ngày?\nHành động này không thể hoàn tác.`)) return;
+            const ids = new Set(doomed.map(n => n.id));
+            notes = notes.filter(n => !ids.has(n.id));
+            openTabIds = openTabIds.filter(id => !ids.has(id));
+            if (currentNoteId && ids.has(currentNoteId)) { currentNoteId = null; isHomeView = true; }
+            saveAllToDrive(false);
+            renderSidebar();
+            renderHomeDashboard();
         }
 
         function createNewNote(initialTitle = "New page", initialContent = "") {
@@ -633,7 +990,10 @@
                 pinned: false,
                 pinCode: "",
                 deletedAt: null,
+                deletedAtIso: "",
+                createdAt: new Date().toISOString(),
                 updatedAt: new Date().toLocaleString("vi-VN"),
+                updatedAtIso: new Date().toISOString(),
                 history: []
             };
             notes.unshift(newNote);
@@ -710,7 +1070,8 @@
             const scrollArea = document.getElementById("editorScrollArea");
             if (note.backgroundUrl) {
                 scrollArea.classList.add("has-custom-bg");
-                scrollArea.style.backgroundImage = `url('${note.backgroundUrl}')`;
+                const safeBg = escapeCssUrl(note.backgroundUrl);
+                scrollArea.style.backgroundImage = `url("${safeBg}")`;
                 scrollArea.style.setProperty("--bg-overlay-opacity", note.backgroundOpacity || 0.78);
             } else {
                 scrollArea.classList.remove("has-custom-bg");
@@ -780,6 +1141,7 @@
                     </a>
                 `;
             }).join("");
+            try { localStorage.setItem(TABS_KEY, JSON.stringify(openTabIds)); } catch (e) {}
         }
 
         function renderSidebar() {
@@ -842,13 +1204,37 @@
             document.getElementById("statPinnedNotes").textContent = pinnedNotes.length;
             document.getElementById("statTrashNotes").textContent = trashNotes.length;
 
+            // Banner nhac don thung rac qua 30 ngay (khong tu xoa)
+            const banner = document.getElementById("trashCleanupBanner");
+            if (banner) {
+                const oldTrash = oldTrashNotes();
+                if (oldTrash.length > 0) {
+                    document.getElementById("trashCleanupText").textContent =
+                        `Có ${oldTrash.length} ghi chú trong thùng rác quá 30 ngày`;
+                    banner.style.setProperty("display", "flex", "important");
+                } else {
+                    banner.style.setProperty("display", "none", "important");
+                }
+            }
+
             const grid = document.getElementById("recentNotesGrid");
             if (activeNotes.length === 0) {
                 grid.innerHTML = `<div class="col-12"><div class="evernote-note-card text-secondary">Bấm nút "+ Tạo ghi chú mới" để bắt đầu ghi chép.</div></div>`;
                 return;
             }
 
-            grid.innerHTML = activeNotes.slice(0, 6).map(n => {
+            const sortedRecent = activeNotes
+                .map((n, idx) => ({ n, idx, ts: Date.parse(n.updatedAtIso || "") }))
+                .sort((a, b) => {
+                    const aOk = !isNaN(a.ts), bOk = !isNaN(b.ts);
+                    if (aOk && bOk) return b.ts - a.ts || a.idx - b.idx;
+                    if (aOk) return -1;
+                    if (bOk) return 1;
+                    return a.idx - b.idx;
+                })
+                .map(x => x.n);
+
+            grid.innerHTML = sortedRecent.slice(0, 6).map(n => {
                 const locked = Boolean(n.pinCode) && !unlockedIds.has(n.id);
                 const snippet = locked ? "🔒 Nội dung đã được khóa bằng mã PIN" : (stripHtml(n.content) || "Trang trống...");
                 return `
@@ -876,6 +1262,7 @@
             if (!note) return;
             note.title = document.getElementById("noteTitleInput").value;
             note.updatedAt = new Date().toLocaleString("vi-VN");
+            note.updatedAtIso = new Date().toISOString();
             document.getElementById("breadcrumbNoteTitle").textContent = note.title || "Untitled";
             renderTabs();
             renderSidebar();
@@ -887,6 +1274,7 @@
             if (!note) return;
             note.content = html;
             note.updatedAt = new Date().toLocaleString("vi-VN");
+            note.updatedAtIso = new Date().toISOString();
             scheduleAutoSave();
         }
 
@@ -910,7 +1298,14 @@
         function setCoverUrl(url) {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
-            note.coverUrl = (url || "").trim();
+            const raw = String(url || "").trim();
+            const clean = sanitizeImageUrl(raw);
+            if (raw && !clean) {
+                showUrlError("coverUrlError", true);
+                return;
+            }
+            showUrlError("coverUrlError", false);
+            note.coverUrl = clean;
             const coverWrap = document.getElementById("noteCoverWrapper");
             if (note.coverUrl) {
                 coverWrap.style.display = "block";
@@ -926,7 +1321,14 @@
         function applyWallpaper(url, opacity) {
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
-            note.backgroundUrl = (url || "").trim();
+            const raw = String(url || "").trim();
+            const clean = sanitizeImageUrl(raw);
+            if (raw && !clean) {
+                showUrlError("bgUrlError", true);
+                return;
+            }
+            showUrlError("bgUrlError", false);
+            note.backgroundUrl = clean;
             note.backgroundOpacity = parseFloat(opacity) || 0.78;
             const modal = bootstrap.Modal.getInstance(document.getElementById("bgModal"));
             if (modal) modal.hide();
@@ -1019,6 +1421,7 @@
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
             note.deletedAt = new Date().toLocaleString("vi-VN");
+            note.deletedAtIso = new Date().toISOString();
             note.pinned = false;
             openTabIds = openTabIds.filter(id => id !== note.id);
             saveAllToDrive(false);
@@ -1029,6 +1432,7 @@
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
             note.deletedAt = null;
+            note.deletedAtIso = "";
             sidebarMode = "all";
             selectNote(note.id);
             saveAllToDrive(false);
@@ -1068,6 +1472,7 @@
             note.title = note.history[idx].title;
             note.content = note.history[idx].content;
             note.updatedAt = new Date().toLocaleString("vi-VN");
+            note.updatedAtIso = new Date().toISOString();
             bootstrap.Modal.getInstance(document.getElementById("historyModal"))?.hide();
             selectNote(note.id);
             saveAllToDrive(false);
@@ -1090,6 +1495,39 @@
             if (pop) pop.style.display = "none";
         });
 
+        window.addEventListener("beforeunload", e => {
+            if (!pendingSave) return;
+            // Thu day payload nho qua fetch keepalive; payload lon thi canh bao nhu cu
+            try {
+                const payloadText = JSON.stringify(buildSavePayload(false));
+                if (payloadText.length < 50 * 1024 && authToken) {
+                    fetch(`${API_BASE}/notes`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${authToken}`
+                        },
+                        body: payloadText,
+                        keepalive: true
+                    }).catch(() => {});
+                    return;
+                }
+            } catch (_) { /* fallback xuong canh bao */ }
+            e.preventDefault();
+            e.returnValue = "";
+        });
+
+        // Co mang lai -> thu luu ngay neu con du lieu chua luu
+        window.addEventListener("online", () => {
+            if (saveState.dirty && !saveState.isSaving && !saveState.conflicted) {
+                clearTimeout(saveState.retryTimer);
+                saveState.retryTimer = null;
+                clearTimeout(saveState.timer);
+                saveState.timer = null;
+                flushSave();
+            }
+        });
+
         document.addEventListener("keydown", e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
                 e.preventDefault();
@@ -1102,6 +1540,7 @@
         });
 
         (async function bootstrap() {
+            warnIfSessionExpiringSoon();
             await initEditor();
             await loadNotesFromDrive();
         })();

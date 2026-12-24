@@ -1145,6 +1145,10 @@ div[class*="cover-wrapper"] img {
 .evernote-scratchpad-textarea:focus {
     background: transparent !important;
 }
+.evernote-scratchpad-textarea::placeholder {
+    color: var(--bamboo-text-sub);
+    opacity: 0.9;
+}
 
 /* Đảm bảo chữ to ngoài văn bản soạn thảo hiển thị đúng kích cỡ */
 .ck-content span[style*="font-size"] {

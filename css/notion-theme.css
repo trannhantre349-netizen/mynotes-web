@@ -1405,3 +1405,36 @@ body.focus-mode .notion-app {
 body.focus-mode .notion-editor-scroll {
     padding-top: calc(18px + env(safe-area-inset-top, 0px));
 }
+
+/* --- O tim kiem sidebar: ep tone Bamboo Dark ke ca autofill/focus --- */
+#sidebarSearchInput {
+    background: #0d1613 !important;
+    color: #e6f4ee !important;
+    border: 1px solid #1f332a !important;
+    border-radius: 6px !important;
+    padding: 2px 6px !important;
+}
+#sidebarSearchInput::placeholder { color: #6b8579 !important; opacity: 1; }
+#sidebarSearchInput:focus { border-color: #2ed890 !important; outline: none !important; }
+#sidebarSearchInput:-webkit-autofill,
+#sidebarSearchInput:-webkit-autofill:hover,
+#sidebarSearchInput:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #0d1613 inset !important;
+    -webkit-text-fill-color: #e6f4ee !important;
+    caret-color: #e6f4ee !important;
+    transition: background-color 9999s ease-in-out 0s;
+}
+
+/* --- The trang web ngoai (GitHub Pages) trong WORKSPACE PAGES --- */
+.ext-page-row { position: relative; }
+.ext-page-del {
+    opacity: 0;
+    color: #6b8579;
+    font-size: 0.85rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: opacity 0.15s, color 0.15s;
+    flex-shrink: 0;
+}
+.ext-page-row:hover .ext-page-del { opacity: 1; }
+.ext-page-del:hover { color: #f87171; }

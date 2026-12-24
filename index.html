@@ -144,7 +144,7 @@
             <div class="notion-search-bar" onclick="document.getElementById('sidebarSearchInput').focus()">
                 <i class="bi bi-search text-secondary me-2" style="font-size:0.8rem;"></i>
                 <input type="text" id="sidebarSearchInput" class="bg-transparent border-0 text-light w-100 p-0"
-                       style="outline:none;font-size:0.82rem;" placeholder="Tìm kiếm..." oninput="renderSidebar()" />
+                       style="outline:none;font-size:0.82rem;" placeholder="Tìm kiếm..." autocomplete="off" spellcheck="false" oninput="renderSidebar()" />
                 <span class="shortcut-badge ms-1">Ctrl+K</span>
             </div>
 
@@ -152,9 +152,12 @@
                 <div class="sidebar-nav-pill active" id="navHome" onclick="openHomeView()">
                     <span><i class="bi bi-grid-1x2 me-2"></i>Trang chủ</span>
                 </div>
-                <div class="sidebar-nav-pill" id="navAll" onclick="setSidebarMode('all')">
+                <div class="sidebar-nav-pill" id="navAll" onclick="toggleAllNotes()">
                     <span><i class="bi bi-journal-text me-2"></i>Tất cả ghi chú</span>
-                    <span class="badge bg-dark text-secondary" id="badgeAllCount">0</span>
+                    <span class="d-flex align-items-center gap-1">
+                        <span class="badge bg-dark text-secondary" id="badgeAllCount">0</span>
+                        <i class="bi bi-chevron-down" id="navAllChevron" style="font-size:0.7rem;"></i>
+                    </span>
                 </div>
                 <div class="sidebar-nav-pill" id="navTrash" onclick="setSidebarMode('trash')">
                     <span><i class="bi bi-trash3 me-2"></i>Thùng rác</span>
@@ -167,11 +170,6 @@
             <div class="sidebar-scroll" id="sidebarScrollList"></div>
 
             <div class="pt-2 mt-2 border-top" style="border-color: var(--bamboo-border) !important;">
-                <a href="https://trannhantre349-netizen.github.io/Tnhan-hoc-lam-it/" target="_blank" rel="noopener"
-                   class="sidebar-nav-pill text-decoration-none">
-                    <span><i class="bi bi-controller text-success me-2"></i>Học làm IT</span>
-                    <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
-                </a>
                 <a href="#" class="sidebar-nav-pill text-decoration-none" onclick="openDiagnostics(); return false;">
                     <span><i class="bi bi-heart-pulse text-info me-2"></i>Chẩn đoán hệ thống</span>
                 </a>
@@ -648,6 +646,8 @@
         let currentNoteId = null;
         let isHomeView = true;
         let sidebarMode = "all";
+        let navActive = "home";      // 'home' | 'all' | 'trash' — muc sidebar dang sang
+        let allListOpen = true;      // trang thai xổ/thu gon danh sach "Tất cả ghi chú"
         let unlockedIds = new Set();
         let editorInstance = null;
         let isSettingEditorData = false;
@@ -1557,12 +1557,21 @@
             saveAllToDrive(false);
         }
 
+        function updateNavPills() {
+            document.getElementById("navHome").classList.toggle("active", navActive === "home");
+            document.getElementById("navAll").classList.toggle("active", navActive === "all");
+            document.getElementById("navTrash").classList.toggle("active", navActive === "trash");
+            const chev = document.getElementById("navAllChevron");
+            if (chev) chev.className = allListOpen ? "bi bi-chevron-down" : "bi bi-chevron-right";
+        }
+
         function openHomeView() {
             isHomeView = true;
             currentNoteId = null;
-            document.getElementById("navHome").classList.add("active");
-            document.getElementById("navAll").classList.remove("active");
-            document.getElementById("navTrash").classList.remove("active");
+            navActive = "home";
+            sidebarMode = "all";
+            allListOpen = true;
+            updateNavPills();
 
             document.getElementById("breadcrumbSep").style.display = "none";
             document.getElementById("breadcrumbNoteTitle").textContent = "Trang chủ";
@@ -1583,9 +1592,22 @@
 
         function setSidebarMode(mode) {
             sidebarMode = mode;
-            document.getElementById("navHome").classList.toggle("active", isHomeView);
-            document.getElementById("navAll").classList.toggle("active", !isHomeView && mode === "all");
-            document.getElementById("navTrash").classList.toggle("active", !isHomeView && mode === "trash");
+            navActive = mode;
+            if (mode === "all") allListOpen = true;
+            updateNavPills();
+            renderSidebar();
+        }
+
+        // "Tất cả ghi chú": bấm khi đang active -> thu gọn; nguoc lai -> mo sang + xổ list
+        function toggleAllNotes() {
+            if (navActive === "all" && allListOpen) {
+                allListOpen = false;
+            } else {
+                navActive = "all";
+                sidebarMode = "all";
+                allListOpen = true;
+            }
+            updateNavPills();
             renderSidebar();
         }
 
@@ -1597,9 +1619,11 @@
             currentNoteId = note.id;
             if (!openTabIds.includes(note.id)) openTabIds.push(note.id);
 
-            document.getElementById("navHome").classList.remove("active");
-            document.getElementById("navAll").classList.toggle("active", !note.deletedAt);
-            document.getElementById("navTrash").classList.toggle("active", Boolean(note.deletedAt));
+            // Sang dung muc sidebar tuong ung voi note dang mo
+            navActive = note.deletedAt ? "trash" : "all";
+            sidebarMode = navActive;
+            if (navActive === "all") allListOpen = true;
+            updateNavPills();
 
             document.getElementById("breadcrumbSep").style.display = "inline";
             document.getElementById("breadcrumbNoteTitle").textContent = note.title || "Untitled";
@@ -1739,6 +1763,11 @@
                 return;
             }
 
+            if (!allListOpen) {
+                container.innerHTML = `<div class="small text-secondary px-3 py-3">Danh sách ghi chú đang thu gọn.<br>Bấm lại "Tất cả ghi chú" để xổ ra.</div>`;
+                return;
+            }
+
             const filtered = activeNotes.filter(n => {
                 const locked = isNoteLocked(n);
                 const text = locked ? n.title : `${n.title} ${stripHtml(getNoteContent(n))}`;
@@ -1747,16 +1776,86 @@
 
             const favs = filtered.filter(n => n.pinned);
             const regular = filtered.filter(n => !n.pinned);
+            const extPages = getExtPages().filter(p =>
+                !kw || `${p.title} ${p.desc || ""} ${p.url}`.toLowerCase().includes(kw));
 
             let html = "";
             if (favs.length > 0) {
                 html += `<div class="section-label">FAVORITES</div>` + favs.map(n => renderSidebarRow(n)).join("");
             }
-            html += `<div class="section-label">WORKSPACE PAGES</div>`;
+            html += `<div class="section-label d-flex justify-content-between align-items-center">WORKSPACE PAGES
+                <button type="button" class="btn btn-sm btn-link p-0 text-success text-decoration-none" style="font-size:0.7rem;font-weight:600;" onclick="addExtPage()">+ Thêm page</button></div>`;
+            html += extPages.map(extPageRow).join("");
             html += regular.length > 0
                 ? regular.map(n => renderSidebarRow(n)).join("")
                 : `<div class="small text-secondary px-2 py-2">Chưa có trang ghi chú nào.</div>`;
             container.innerHTML = html;
+        }
+
+        // ---------- TRANG WEB NGOAI (GitHub Pages) — luu localStorage ----------
+        const EXT_PAGES_KEY = "mynotes_ext_pages_v1";
+        const EXT_PAGES_SEED = [{
+            id: "xp-hoclamit",
+            title: "Học Làm IT",
+            url: "https://trannhantre349-netizen.github.io/Tnhan-hoc-lam-it/",
+            desc: "Game RPG học IT/CCNA 8 khu vực"
+        }];
+
+        function getExtPages() {
+            try {
+                const raw = localStorage.getItem(EXT_PAGES_KEY);
+                if (raw === null) {
+                    localStorage.setItem(EXT_PAGES_KEY, JSON.stringify(EXT_PAGES_SEED));
+                    return EXT_PAGES_SEED.slice();
+                }
+                const a = JSON.parse(raw);
+                return Array.isArray(a) ? a : [];
+            } catch (e) { return EXT_PAGES_SEED.slice(); }
+        }
+
+        function saveExtPages(list) {
+            try { localStorage.setItem(EXT_PAGES_KEY, JSON.stringify(list)); } catch (e) {}
+        }
+
+        function addExtPage() {
+            const urlRaw = prompt("Dán URL trang GitHub Pages / web của bạn:", "");
+            if (!urlRaw) return;
+            let u = urlRaw.trim();
+            if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+            try { new URL(u); } catch (e) { alert("URL không hợp lệ."); return; }
+            let title = (prompt("Tên hiển thị (để trống = tự lấy từ URL):", "") || "").trim();
+            if (!title) {
+                try {
+                    const seg = new URL(u).pathname.split("/").filter(Boolean);
+                    title = seg.length ? decodeURIComponent(seg[seg.length - 1]) : new URL(u).hostname;
+                } catch (e) { title = "Trang web"; }
+                title = title.replace(/[-_]+/g, " ").trim() || "Trang web";
+            }
+            const desc = (prompt("Mô tả ngắn (để trống = không hiển thị):", "") || "").trim();
+            const pages = getExtPages();
+            pages.unshift({ id: "xp-" + Date.now().toString(36), title, url: u, desc });
+            saveExtPages(pages);
+            renderSidebar();
+        }
+
+        function removeExtPage(id, e) {
+            if (e) { e.preventDefault(); e.stopPropagation(); }
+            saveExtPages(getExtPages().filter(p => p.id !== id));
+            renderSidebar();
+        }
+
+        function extPageRow(p) {
+            return `
+                <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="sidebar-note-row ext-page-row text-decoration-none">
+                    <span class="d-flex align-items-center gap-2 text-truncate me-1">
+                        <i class="bi bi-box-arrow-up-right text-success flex-shrink-0"></i>
+                        <span class="text-truncate">
+                            <span class="d-block text-light" style="font-size:0.84rem;">${escapeHtml(p.title)}</span>
+                            ${p.desc ? `<span class="d-block text-secondary" style="font-size:0.68rem;">${escapeHtml(p.desc)}</span>` : ""}
+                        </span>
+                    </span>
+                    <i class="bi bi-x ext-page-del" title="Xóa liên kết" onclick="removeExtPage('${escapeHtml(p.id)}', event)"></i>
+                </a>`;
         }
 
         function renderSidebarRow(n) {

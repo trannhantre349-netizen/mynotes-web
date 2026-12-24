@@ -125,9 +125,17 @@
                     <i class="bi bi-tree-fill"></i>
                     <span>My Notes</span>
                 </div>
-                <button type="button" class="btn btn-sm btn-primary px-2 py-1" onclick="createNewNote()">
-                    <i class="bi bi-plus-lg me-1"></i>New
-                </button>
+                <div class="dropdown d-inline">
+                    <button type="button" class="btn btn-sm btn-primary px-2 py-1 dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="bi bi-plus-lg me-1"></i>New
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-dark shadow">
+                        <li><a class="dropdown-item small" href="#" onclick="createNewNoteFromTemplate('blank'); return false;"><i class="bi bi-file-earmark me-2"></i>Trang trống</a></li>
+                        <li><a class="dropdown-item small" href="#" onclick="createNewNoteFromTemplate('lab'); return false;"><i class="bi bi-clipboard2-check me-2"></i>Checklist Lab / Cấu hình</a></li>
+                        <li><a class="dropdown-item small" href="#" onclick="createNewNoteFromTemplate('incident'); return false;"><i class="bi bi-exclamation-diamond me-2"></i>Ghi chú sự cố (Troubleshooting)</a></li>
+                        <li><a class="dropdown-item small" href="#" onclick="createNewNoteFromTemplate('runbook'); return false;"><i class="bi bi-journal-code me-2"></i>Sổ tay lệnh / Runbook</a></li>
+                    </ul>
+                </div>
             </div>
 
             <div class="notion-search-bar" onclick="document.getElementById('sidebarSearchInput').focus()">
@@ -150,6 +158,8 @@
                     <span class="badge bg-dark text-secondary" id="badgeTrashCount">0</span>
                 </div>
             </div>
+
+            <div id="sidebarTagBar" class="d-flex flex-wrap gap-1 px-1 mb-2" style="display:none;"></div>
 
             <div class="sidebar-scroll" id="sidebarScrollList"></div>
 
@@ -371,6 +381,16 @@
                         </div>
                     </div>
 
+                    <!-- THANH TAG / PHAN LOAI GHI CHU -->
+                    <div id="noteTagsBar" class="d-flex flex-wrap align-items-center gap-1 mb-2" style="display:none;">
+                        <i class="bi bi-tags text-secondary" style="font-size:0.8rem;"></i>
+                        <span id="noteTagsChips" class="d-inline-flex flex-wrap gap-1"></span>
+                        <input type="text" id="tagInput" class="bg-transparent border-0 text-light"
+                               style="outline:none;font-size:0.78rem;min-width:90px;" placeholder="+ tag"
+                               list="tagSuggestions" onkeydown="if(event.key==='Enter'){event.preventDefault();addCurrentTag();}" />
+                        <datalist id="tagSuggestions"></datalist>
+                    </div>
+
                     <div class="d-flex align-items-center gap-2 mb-2">
                         <button type="button" class="btn p-0 border-0 text-secondary fs-2" onclick="toggleIconPicker(event)">
                             <span id="pageMainHeaderIcon">📝</span>
@@ -380,6 +400,22 @@
 
                     <hr style="border-color: #1a2722; margin-bottom: 18px;" />
                     <div id="notionEditorContainer"></div>
+
+                    <!-- NUT MUC LUC (TOC) + PANEL THU GON -->
+                    <button type="button" id="tocToggleBtn" onclick="toggleTocPanel()" title="Mục lục"
+                            style="display:none;position:absolute;top:64px;right:22px;z-index:40;background:#131c19;border:1px solid #1f332a;color:#8fa69e;border-radius:8px;padding:5px 10px;font-size:0.75rem;">
+                        <i class="bi bi-list-ul me-1"></i>Mục lục
+                    </button>
+                    <div id="tocPanel" style="display:none;position:absolute;top:96px;right:22px;z-index:40;width:250px;max-height:50vh;overflow-y:auto;background:#0d1412;border:1px solid #1f332a;border-radius:10px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5);"></div>
+
+                    <!-- THANH NGON NGU + COPY CHO KHOI CODE (overlay, khong nam trong DOM editable) -->
+                    <div id="codeBlockBar" style="display:none;position:absolute;z-index:45;">
+                        <span id="codeBlockLang" class="small text-secondary me-2" style="font-family:monospace;"></span>
+                        <button type="button" id="codeBlockCopyBtn" class="btn btn-sm py-0 px-2"
+                                style="background:#1c2b26;border:1px solid #2ed89055;color:#2ed890;font-size:0.72rem;">
+                            <i class="bi bi-clipboard me-1"></i><span id="codeBlockCopyLabel">Copy</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -479,6 +515,25 @@
         </div>
     </div>
 
+    <!-- MODAL COMMAND PALETTE TIM KIEM (Ctrl + K) -->
+    <div class="modal fade" id="cmdPaletteModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:560px;">
+            <div class="modal-content bamboo-modal-content">
+                <div class="modal-body p-3">
+                    <div class="input-group mb-2">
+                        <span class="input-group-text bg-dark border-secondary"><i class="bi bi-search text-success"></i></span>
+                        <input type="text" id="cmdPaletteInput" class="form-control bg-dark border-secondary text-white"
+                               placeholder="Tìm ghi chú, lệnh, cấu hình... (không cần dấu)" autocomplete="off" />
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="cmdPaletteFilters" class="d-flex flex-wrap gap-1 mb-2"></div>
+                    <div id="cmdPaletteResults" style="max-height:50vh;overflow-y:auto;"></div>
+                    <div class="small text-secondary mt-2"><i class="bi bi-arrow-up-down me-1"></i>↑/↓ chọn • Enter mở • Esc đóng</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL QUẢN LÝ MÃ PIN (ĐẶT / ĐỔI / GỠ / NÂNG CẤP MÃ HÓA V2) -->
     <div class="modal fade" id="pinModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
@@ -500,7 +555,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
+    <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/super-build/ckeditor.js"></script>
 
     <script>
         const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
@@ -925,16 +980,39 @@
             if (window.ClassicEditor) {
                 try {
                     editorInstance = await ClassicEditor.create(container, {
+                        removePlugins: [
+                            "CaseChange", "ExportPdf", "ExportWord", "ImportWord",
+                            "ListProperties", "Pagination", "PasteFromOfficeEnhanced",
+                            "RealTimeCollaborativeComments", "Template", "TrackChanges", "RevisionHistory"
+                        ],
+                        codeBlock: {
+                            languages: [
+                                { language: "powershell", label: "PowerShell" },
+                                { language: "bash", label: "Bash / Linux" },
+                                { language: "batch", label: "CMD / Batch" },
+                                { language: "ini", label: "Cisco IOS / Config" },
+                                { language: "json", label: "JSON" },
+                                { language: "yaml", label: "YAML" },
+                                { language: "sql", label: "SQL" },
+                                { language: "html", label: "HTML" },
+                                { language: "javascript", label: "JavaScript" },
+                                { language: "plaintext", label: "Plain text" }
+                            ],
+                            defaultLanguage: "plaintext"
+                        },
                         toolbar: [
                             "heading", "|",
-                            "bold", "italic", "link", "bulletedList", "numberedList", "|",
-                            "blockQuote", "insertTable", "|",
+                            "bold", "italic", "link", "|",
+                            "bulletedList", "numberedList", "|",
+                            "blockQuote", "codeBlock", "insertTable", "|",
                             "undo", "redo"
                         ]
                     });
                     editorInstance.model.document.on("change:data", () => {
                         if (isSettingEditorData) return;
                         onEditorContentChanged(editorInstance.getData());
+                        clearTimeout(window.__tocTimer);
+                        window.__tocTimer = setTimeout(updateToc, 400);
                     });
                     return;
                 } catch (e) {
@@ -977,6 +1055,7 @@
                 encryptedPayload: n.encryptedPayload && typeof n.encryptedPayload === "object" ? n.encryptedPayload : null,
                 deletedAt: n.deletedAt || null,
                 deletedAtIso: n.deletedAtIso || "",
+                tags: Array.isArray(n.tags) ? n.tags.map(String) : (n.tag ? [String(n.tag)] : []),
                 createdAt: n.createdAt || n.updatedAtIso || new Date().toISOString(),
                 updatedAt: n.updatedAt || new Date().toLocaleString("vi-VN"),
                 updatedAtIso: n.updatedAtIso || "",
@@ -1376,6 +1455,7 @@
                 fontType: "sans",
                 pinned: false,
                 pinCode: "",
+                tags: [],
                 deletedAt: null,
                 deletedAtIso: "",
                 createdAt: new Date().toISOString(),
@@ -1514,6 +1594,10 @@
                 }
             }
 
+            renderNoteTags(note);
+            hideCodeBlockBar();
+            setTimeout(updateToc, 350); // cho CKEditor render xong DOM
+
             renderTabs();
             renderSidebar();
         }
@@ -1547,8 +1631,10 @@
         }
 
         function renderSidebar() {
+            renderSidebarTagBar();
             const kw = document.getElementById("sidebarSearchInput").value.toLowerCase();
-            const activeNotes = notes.filter(n => !n.deletedAt);
+            const activeNotes = notes.filter(n => !n.deletedAt)
+                .filter(n => !sidebarTagFilter || (n.tags || []).includes(sidebarTagFilter));
             const trashNotes = notes.filter(n => n.deletedAt);
 
             document.getElementById("badgeAllCount").textContent = activeNotes.length;
@@ -1649,6 +1735,7 @@
                                     ${n.pinned ? `<i class="bi bi-star-fill text-warning small"></i>` : ""}
                                 </div>
                                 <div class="small text-secondary note-card-snippet">${escapeHtml(snippet)}</div>
+                                ${(n.tags || []).length ? `<div class="d-flex flex-wrap gap-1 mt-1">${n.tags.slice(0, 4).map(tagChipHtml).join("")}</div>` : ""}
                             </div>
                             <div class="d-flex justify-content-between align-items-center" style="font-size:0.72rem;color:#556c64;">
                                 <span>${escapeHtml(n.updatedAt)}</span>
@@ -2252,7 +2339,398 @@
             e.returnValue = "";
         });
 
-        // ---------- Tu dong khoa lai phien giai ma ----------
+        // ---------- TINH NANG IT/SYSADMIN: normalize tieng Viet, tags, templates ----------
+        function normalizeVi(s) {
+            return String(s || "")
+                .normalize("NFD")
+                .replace(/[̀-ͯ]/g, "")
+                .replace(/đ/g, "d").replace(/Đ/g, "D")
+                .toLowerCase();
+        }
+
+        const PRESET_TAGS = ["Công việc", "Mạng / CCNA", "Windows / AD", "Script", "Sự cố", "Cá nhân"];
+        let sidebarTagFilter = null;
+
+        function allTags() {
+            const set = new Set(PRESET_TAGS);
+            notes.forEach(n => (n.tags || []).forEach(t => set.add(t)));
+            return [...set].sort((a, b) => a.localeCompare(b, "vi"));
+        }
+
+        function renderNoteTags(note) {
+            const bar = document.getElementById("noteTagsBar");
+            const chips = document.getElementById("noteTagsChips");
+            const dl = document.getElementById("tagSuggestions");
+            if (!bar || !chips) return;
+            if (!note || isNoteLocked(note)) { bar.style.display = "none"; return; }
+            bar.style.display = "flex";
+            const tags = Array.isArray(note.tags) ? note.tags : [];
+            chips.innerHTML = tags.map(t => `
+                <span class="tag-chip">
+                    ${escapeHtml(t)}
+                    <i class="bi bi-x tag-chip-x" data-tag="${escapeHtml(t)}"></i>
+                </span>`).join("");
+            const existing = new Set(tags);
+            dl.innerHTML = allTags().filter(t => !existing.has(t))
+                .map(t => `<option value="${escapeHtml(t)}"></option>`).join("");
+        }
+
+        function addCurrentTag() {
+            const note = notes.find(n => n.id === currentNoteId);
+            const input = document.getElementById("tagInput");
+            if (!note || !input) return;
+            const t = input.value.trim();
+            if (!t) return;
+            if (!Array.isArray(note.tags)) note.tags = [];
+            if (!note.tags.includes(t)) note.tags.push(t);
+            input.value = "";
+            note.updatedAt = new Date().toLocaleString("vi-VN");
+            note.updatedAtIso = new Date().toISOString();
+            renderNoteTags(note);
+            renderSidebarTagBar();
+            renderSidebar();
+            scheduleAutoSave();
+        }
+
+        function removeNoteTag(tag) {
+            const note = notes.find(n => n.id === currentNoteId);
+            if (!note || !Array.isArray(note.tags)) return;
+            note.tags = note.tags.filter(t => t !== tag);
+            note.updatedAt = new Date().toLocaleString("vi-VN");
+            note.updatedAtIso = new Date().toISOString();
+            renderNoteTags(note);
+            renderSidebarTagBar();
+            renderSidebar();
+            scheduleAutoSave();
+        }
+
+        // Click delegation cho nut x tren chip tag
+        document.getElementById("noteTagsChips")?.addEventListener("click", e => {
+            const x = e.target.closest(".tag-chip-x");
+            if (x) removeNoteTag(x.dataset.tag);
+        });
+
+        function usedTags() {
+            const set = new Set();
+            notes.forEach(n => (n.tags || []).forEach(t => set.add(t)));
+            return [...set].sort((a, b) => a.localeCompare(b, "vi"));
+        }
+
+        function renderSidebarTagBar() {
+            const bar = document.getElementById("sidebarTagBar");
+            if (!bar) return;
+            const tags = usedTags();
+            if (tags.length === 0) { bar.style.display = "none"; return; }
+            bar.style.display = "flex";
+            bar.innerHTML = tags.map(t => `
+                <span class="tag-chip tag-chip-filter ${sidebarTagFilter === t ? "active" : ""}"
+                      data-tag="${escapeHtml(t)}" title="Lọc theo tag">${escapeHtml(t)}</span>`).join("");
+        }
+
+        document.getElementById("sidebarTagBar")?.addEventListener("click", e => {
+            const chip = e.target.closest(".tag-chip-filter");
+            if (!chip) return;
+            const t = chip.dataset.tag;
+            sidebarTagFilter = sidebarTagFilter === t ? null : t;
+            renderSidebarTagBar();
+            renderSidebar();
+        });
+
+        function tagChipHtml(t) {
+            return `<span class="tag-chip tag-chip-mini">${escapeHtml(t)}</span>`;
+        }
+
+        // ---------- MAU GHI CHU NHANH ----------
+        function createNewNoteFromTemplate(tpl) {
+            const T = {
+                blank: ["New page", ""],
+                lab: ["Checklist Lab / Cấu hình",
+                    `<h3>Mục tiêu</h3><p></p>` +
+                    `<h3>Sơ đồ / IP</h3><p></p>` +
+                    `<h3>Các bước lệnh</h3><pre><code class="language-plaintext"></code></pre>` +
+                    `<h3>Lệnh kiểm tra (verify)</h3><pre><code class="language-plaintext"></code></pre>` +
+                    `<h3>Ghi chú rollback</h3><p></p>`],
+                incident: ["Ghi chú sự cố",
+                    `<h3>Triệu chứng</h3><p></p>` +
+                    `<h3>Thiết bị ảnh hưởng</h3><p></p>` +
+                    `<h3>Nguyên nhân gốc</h3><p></p>` +
+                    `<h3>Cách xử lý</h3><pre><code class="language-plaintext"></code></pre>` +
+                    `<h3>Phòng ngừa</h3><p></p>`],
+                runbook: ["Sổ tay lệnh / Runbook",
+                    `<h3>Tóm tắt</h3><p></p>` +
+                    `<h3>Khối lệnh</h3><pre><code class="language-powershell"></code></pre>` +
+                    `<h3>Lưu ý tham số</h3><p></p>`]
+            };
+            const [title, content] = T[tpl] || T.blank;
+            createNewNote(title, content);
+        }
+
+        // ---------- COMMAND PALETTE (Ctrl + K) ----------
+        const CMD_FILTERS = [
+            { id: "all", label: "Tất cả" },
+            { id: "fav", label: "Yêu thích" },
+            { id: "pin", label: "Có khóa PIN" },
+            { id: "week", label: "7 ngày qua" }
+        ];
+        let cmdFilter = "all";
+        let cmdTagFilter = null;
+        let cmdResults = [];
+        let cmdIndex = -1;
+
+        function noteUpdatedTime(n) {
+            for (const k of ["updatedAtIso", "createdAt"]) {
+                const t = Date.parse(n[k] || "");
+                if (!isNaN(t)) return t;
+            }
+            const m = String(n.updatedAt || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[^\d]+(\d{1,2}):(\d{2})/);
+            if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime();
+            return NaN;
+        }
+
+        function cmdHaystack(n) {
+            // Note dang khoa: CHI title + tags — khong bao gio doc ciphertext/noi dung giai ma
+            const locked = isNoteLocked(n);
+            return normalizeVi(`${n.title || ""} ${(n.tags || []).join(" ")} ${locked ? "" : stripHtml(getNoteContent(n))}`);
+        }
+
+        function cmdSearch() {
+            const q = normalizeVi(document.getElementById("cmdPaletteInput").value.trim());
+            const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+            cmdResults = notes
+                .filter(n => !n.deletedAt)
+                .filter(n => {
+                    if (cmdFilter === "fav" && !n.pinned) return false;
+                    if (cmdFilter === "pin" && !(n.isEncrypted || n.pinCode)) return false;
+                    if (cmdFilter === "week") {
+                        const t = noteUpdatedTime(n);
+                        if (isNaN(t) || t < weekAgo) return false;
+                    }
+                    if (cmdTagFilter && !(n.tags || []).includes(cmdTagFilter)) return false;
+                    return !q || cmdHaystack(n).includes(q);
+                })
+                .slice(0, 30);
+            cmdIndex = cmdResults.length ? 0 : -1;
+            renderCmdResults();
+        }
+
+        function renderCmdResults() {
+            const box = document.getElementById("cmdPaletteResults");
+            if (cmdResults.length === 0) {
+                box.innerHTML = `<div class="small text-secondary p-2">Không tìm thấy ghi chú nào.</div>`;
+                return;
+            }
+            box.innerHTML = cmdResults.map((n, i) => {
+                const locked = isNoteLocked(n);
+                const snippet = locked
+                    ? "🔒 Nội dung đã khóa"
+                    : (stripHtml(getNoteContent(n)).slice(0, 90) || "(Trống)");
+                return `
+                <div class="cmd-result-item ${i === cmdIndex ? "active" : ""}" data-idx="${i}">
+                    <div class="d-flex align-items-center gap-2">
+                        <span>${escapeHtml(n.icon || "📝")}</span>
+                        <span class="fw-semibold text-truncate" style="max-width:70%;">${escapeHtml(n.title || "Untitled")}</span>
+                        ${n.pinned ? `<i class="bi bi-star-fill text-warning" style="font-size:0.7rem;"></i>` : ""}
+                        ${(n.isEncrypted || n.pinCode) ? `<i class="bi bi-lock-fill text-warning" style="font-size:0.7rem;"></i>` : ""}
+                    </div>
+                    <div class="small text-secondary text-truncate">${escapeHtml(snippet)}</div>
+                    ${(n.tags || []).length ? `<div class="d-flex flex-wrap gap-1 mt-1">${n.tags.map(tagChipHtml).join("")}</div>` : ""}
+                </div>`;
+            }).join("");
+        }
+
+        function renderCmdFilters() {
+            const box = document.getElementById("cmdPaletteFilters");
+            const chips = allTags().map(t =>
+                `<span class="tag-chip tag-chip-filter ${cmdTagFilter === t ? "active" : ""}" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`
+            ).join("");
+            box.innerHTML = CMD_FILTERS.map(f =>
+                `<button type="button" class="cmd-filter-btn ${cmdFilter === f.id ? "active" : ""}" data-f="${f.id}">${f.label}</button>`
+            ).join("") + chips;
+        }
+
+        function openCmdPalette() {
+            cmdFilter = "all"; cmdTagFilter = null;
+            renderCmdFilters();
+            document.getElementById("cmdPaletteInput").value = "";
+            cmdSearch();
+            const modalEl = document.getElementById("cmdPaletteModal");
+            new bootstrap.Modal(modalEl).show();
+            setTimeout(() => document.getElementById("cmdPaletteInput").focus(), 150);
+        }
+
+        document.getElementById("cmdPaletteFilters")?.addEventListener("click", e => {
+            const fb = e.target.closest(".cmd-filter-btn");
+            const tc = e.target.closest(".tag-chip-filter");
+            if (fb) { cmdFilter = fb.dataset.f; }
+            else if (tc) { const t = tc.dataset.tag; cmdTagFilter = cmdTagFilter === t ? null : t; }
+            else return;
+            renderCmdFilters();
+            cmdSearch();
+        });
+
+        document.getElementById("cmdPaletteResults")?.addEventListener("click", e => {
+            const item = e.target.closest(".cmd-result-item");
+            if (item) { selectNote(cmdResults[+item.dataset.idx].id); hideCmdPalette(); }
+        });
+        document.getElementById("cmdPaletteResults")?.addEventListener("mousemove", e => {
+            const item = e.target.closest(".cmd-result-item");
+            if (item && +item.dataset.idx !== cmdIndex) {
+                cmdIndex = +item.dataset.idx;
+                document.querySelectorAll(".cmd-result-item").forEach(el =>
+                    el.classList.toggle("active", +el.dataset.idx === cmdIndex));
+            }
+        });
+
+        function hideCmdPalette() {
+            bootstrap.Modal.getInstance(document.getElementById("cmdPaletteModal"))?.hide();
+        }
+
+        document.getElementById("cmdPaletteInput")?.addEventListener("input", cmdSearch);
+        document.getElementById("cmdPaletteInput")?.addEventListener("keydown", e => {
+            if (e.key === "ArrowDown") { e.preventDefault(); cmdIndex = Math.min(cmdIndex + 1, cmdResults.length - 1); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); cmdIndex = Math.max(cmdIndex - 1, 0); }
+            else if (e.key === "Enter") {
+                e.preventDefault();
+                if (cmdIndex >= 0 && cmdResults[cmdIndex]) {
+                    selectNote(cmdResults[cmdIndex].id);
+                    hideCmdPalette();
+                }
+                return;
+            } else return;
+            document.querySelectorAll(".cmd-result-item").forEach(el =>
+                el.classList.toggle("active", +el.dataset.idx === cmdIndex));
+            const act = document.querySelector(".cmd-result-item.active");
+            if (act) act.scrollIntoView({ block: "nearest" });
+        });
+
+        // ---------- MUC LUC (TOC) ----------
+        let tocItems = [];
+
+        function updateToc() {
+            const btn = document.getElementById("tocToggleBtn");
+            const panel = document.getElementById("tocPanel");
+            if (!btn || !panel) return;
+            const root = document.querySelector("#notionEditorContainer .ck-editor__editable")
+                || document.getElementById("notionEditorContainer");
+            const heads = root ? [...root.querySelectorAll("h1,h2,h3")] : [];
+            if (heads.length < 2) {
+                btn.style.display = "none";
+                panel.style.display = "none";
+                tocItems = [];
+                return;
+            }
+            tocItems = heads.map(h => ({
+                el: h,
+                text: (h.textContent || "").trim() || "(Mục không tên)",
+                level: parseInt(h.tagName[1], 10) || 2
+            }));
+            btn.style.display = "block";
+        }
+
+        function toggleTocPanel() {
+            const panel = document.getElementById("tocPanel");
+            if (panel.style.display === "none" || !panel.style.display) {
+                panel.innerHTML = tocItems.map((it, i) => `
+                    <div class="toc-item" style="padding-left:${(it.level - 1) * 14}px;cursor:pointer;"
+                         onclick="scrollToHeading(${i})">${escapeHtml(it.text)}</div>`).join("");
+                panel.style.display = "block";
+            } else {
+                panel.style.display = "none";
+            }
+        }
+
+        function scrollToHeading(i) {
+            const it = tocItems[i];
+            if (it && it.el) it.el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        // ---------- THANH COPY CHO KHOI CODE (overlay NGOAI DOM editable) ----------
+        const CODE_LANG_LABELS = {
+            powershell: "PowerShell", bash: "Bash", batch: "CMD", ini: "Cisco IOS",
+            json: "JSON", yaml: "YAML", sql: "SQL", html: "HTML",
+            javascript: "JS", plaintext: "Plain text"
+        };
+        const codeBlockBar = document.getElementById("codeBlockBar");
+
+        function hideCodeBlockBar() {
+            if (codeBlockBar) { codeBlockBar.style.display = "none"; codeBlockBar._pre = null; }
+        }
+
+        function positionCodeBlockBar(pre) {
+            if (!codeBlockBar || !pre) return;
+            const scroll = document.getElementById("editorScrollArea");
+            const sRect = scroll.getBoundingClientRect();
+            const r = pre.getBoundingClientRect();
+            if (r.bottom < sRect.top || r.top > sRect.bottom) { hideCodeBlockBar(); return; }
+            const code = pre.querySelector("code");
+            const cls = code ? code.className : "";
+            const lang = (cls.match(/language-([\w-]+)/) || [])[1] || "plaintext";
+            document.getElementById("codeBlockLang").textContent = CODE_LANG_LABELS[lang] || lang;
+            codeBlockBar._pre = pre;
+            codeBlockBar.style.top = (r.top - sRect.top + scroll.scrollTop + 4) + "px";
+            codeBlockBar.style.left = Math.max(8, Math.min(r.right - sRect.left - 150, sRect.width - 170)) + "px";
+            codeBlockBar.style.display = "flex";
+            codeBlockBar.style.alignItems = "center";
+            codeBlockBar.style.background = "#0d1412";
+            codeBlockBar.style.border = "1px solid #1f332a";
+            codeBlockBar.style.borderRadius = "8px";
+            codeBlockBar.style.padding = "3px 8px";
+        }
+
+        const editorContainer = document.getElementById("notionEditorContainer");
+        if (editorContainer) {
+            editorContainer.addEventListener("mouseover", e => {
+                const pre = e.target.closest ? e.target.closest("pre") : null;
+                if (pre) positionCodeBlockBar(pre);
+            });
+            editorContainer.addEventListener("focusin", e => {
+                const pre = e.target.closest ? e.target.closest("pre") : null;
+                if (pre) positionCodeBlockBar(pre);
+            });
+            editorContainer.addEventListener("mouseleave", hideCodeBlockBar);
+            // Click link noi bo #note:<id> -> nhay thang toi ghi chu dich
+            editorContainer.addEventListener("click", e => {
+                const a = e.target.closest ? e.target.closest("a") : null;
+                if (!a) return;
+                const m = (a.getAttribute("href") || "").match(/^#note:(.+)$/);
+                if (m) {
+                    e.preventDefault();
+                    const target = notes.find(n => n.id === m[1]);
+                    if (target) selectNote(target.id);
+                }
+            });
+        }
+        document.getElementById("editorScrollArea")?.addEventListener("scroll", hideCodeBlockBar);
+
+        async function copyCodeBlock() {
+            const pre = codeBlockBar && codeBlockBar._pre;
+            if (!pre) return;
+            const code = pre.querySelector("code") || pre;
+            const text = code.innerText;
+            let ok = false;
+            try {
+                await navigator.clipboard.writeText(text);
+                ok = true;
+            } catch (_) {
+                // Fallback cho iOS / context han che
+                try {
+                    const ta = document.createElement("textarea");
+                    ta.value = text;
+                    ta.style.position = "fixed";
+                    ta.style.opacity = "0";
+                    document.body.appendChild(ta);
+                    ta.focus(); ta.select();
+                    ok = document.execCommand("copy");
+                    ta.remove();
+                } catch (_) { ok = false; }
+            }
+            const label = document.getElementById("codeBlockCopyLabel");
+            label.textContent = ok ? "Đã copy!" : "Lỗi copy";
+            setTimeout(() => { label.textContent = "Copy"; }, 1500);
+        }
+        document.getElementById("codeBlockCopyBtn")?.addEventListener("click", copyCodeBlock);
+
+        // ---------- TU KHOA DINH KY + AN TOAN ----------
         // 10 phut khong tuong tac tren note dang mo -> xoa session
         setInterval(() => {
             const now = Date.now();
@@ -2294,7 +2772,7 @@
             }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
                 e.preventDefault();
-                document.getElementById("sidebarSearchInput")?.focus();
+                openCmdPalette();
             }
         });
 

@@ -1287,3 +1287,109 @@ div[class*="cover-wrapper"] img {
     }
 
 }
+/* ========================================================
+   TINH NANG IT/SYSADMIN: CODE BLOCK, TAG, PALETTE, TOC
+   ======================================================== */
+
+/* --- Khoi code Bamboo Dark --- */
+.ck-content pre,
+.ck-content .code-block {
+    background: #070c0a !important;
+    border: 1px solid #1f332a !important;
+    border-radius: 8px !important;
+    padding: 12px 14px !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    margin: 12px 0 !important;
+}
+.ck-content pre code,
+.ck-content .code-block code {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    font-family: Consolas, "JetBrains Mono", "Courier New", monospace !important;
+    font-size: 0.85rem !important;
+    line-height: 1.55 !important;
+    color: #a7e8c8 !important;
+    white-space: pre !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+}
+.ck-content pre code.language-powershell,
+.ck-content pre code.language-bash,
+.ck-content pre code.language-batch,
+.ck-content pre code.language-ini,
+.ck-content pre code.language-json,
+.ck-content pre code.language-yaml,
+.ck-content pre code.language-sql,
+.ck-content pre code.language-html,
+.ck-content pre code.language-javascript { color: #a7e8c8; }
+
+/* --- Tag chips --- */
+.tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #1c2b26;
+    border: 1px solid #2ed89033;
+    color: #9fd8bb;
+    border-radius: 999px;
+    padding: 1px 9px;
+    font-size: 0.72rem;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+.tag-chip-mini { cursor: default; }
+.tag-chip-x { cursor: pointer; font-size: 0.62rem; opacity: 0.7; }
+.tag-chip-x:hover { opacity: 1; color: #ff8a8a; }
+.tag-chip-filter { cursor: pointer; user-select: none; }
+.tag-chip-filter:hover { border-color: #2ed89088; color: #d9ffef; }
+.tag-chip-filter.active {
+    background: #2ed89022;
+    border-color: #2ed890;
+    color: #2ed890;
+    font-weight: 600;
+}
+#noteTagsBar input { min-width: 80px; }
+#noteTagsBar input::placeholder { color: #556c64; }
+
+/* --- Command palette --- */
+.cmd-filter-btn {
+    background: #131c19;
+    border: 1px solid #1a2722;
+    color: #8fa69e;
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.75rem;
+}
+.cmd-filter-btn.active {
+    background: #2ed89022;
+    border-color: #2ed890;
+    color: #2ed890;
+}
+.cmd-result-item {
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+.cmd-result-item:hover { background: #1c2b26; }
+.cmd-result-item.active {
+    background: #1c2b26;
+    border-color: #2ed89055;
+}
+
+/* --- TOC panel --- */
+.toc-item {
+    color: #8fa69e;
+    font-size: 0.8rem;
+    padding: 4px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.toc-item:hover { background: #1c2b26; color: #e5f2ed; }
+
+/* Link noi bo trong editor */
+.ck-content a { color: #2ed890 !important; text-decoration: underline; }

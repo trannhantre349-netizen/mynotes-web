@@ -1000,9 +1000,10 @@
                             ],
                             defaultLanguage: "plaintext"
                         },
+                        extraPlugins: [MyUploadAdapterPlugin],
                         toolbar: [
                             "heading", "|",
-                            "bold", "italic", "link", "|",
+                            "bold", "italic", "link", "uploadImage", "|",
                             "bulletedList", "numberedList", "|",
                             "blockQuote", "codeBlock", "insertTable", "|",
                             "undo", "redo"
@@ -1501,7 +1502,7 @@
             renderSidebar();
         }
 
-        function selectNote(id) {
+        async function selectNote(id) {
             const note = notes.find(n => n.id === String(id));
             if (!note) return;
 
@@ -1583,7 +1584,8 @@
                 document.getElementById("bgOpacityVal").textContent = note.backgroundOpacity || 0.78;
 
                 applyNoteFont(note.fontType || "sans", false);
-                setEditorHtml(getNoteContent(note));
+                // mynotes-file://<id> -> signed URL hop le (cache RAM) de <img> hien thi
+                setEditorHtml(await resolveContentImages(getNoteContent(note)));
                 touchNoteSession(note.id);
 
                 // Banner nhac nang cap PIN kieu cu (plaintext) -> ma hoa V2
@@ -1760,6 +1762,9 @@
         }
 
         function onEditorContentChanged(html) {
+            // URL signed cua anh (/file/<id>?exp&sig) -> ref sach mynotes-file://<id>
+            // de notes.json khong chua chu ky het han
+            html = stripSignedUrls(html);
             const note = notes.find(n => n.id === currentNoteId);
             if (!note) return;
             setNoteContent(note, html);
@@ -2729,6 +2734,112 @@
             setTimeout(() => { label.textContent = "Copy"; }, 1500);
         }
         document.getElementById("codeBlockCopyBtn")?.addEventListener("click", copyCodeBlock);
+
+        // ---------- ANH UPLOAD: nen client + signed URL mynotes-file:// ----------
+        // URL signed (co exp/sig) KHONG bao gio luu vao notes.json — chi luu ref sach.
+        const SIGNED_IMG_RE = new RegExp(
+            API_BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/file/([A-Za-z0-9_-]+)\\?[^\"'<>\\s)]+",
+            "g"
+        );
+        const FILE_REF_RE = /mynotes-file:\/\/([A-Za-z0-9_-]+)/g;
+        const signCache = new Map(); // fileId -> { url, expMs }
+
+        // getData() -> HTML sach: signed URL -> mynotes-file://<id>
+        function stripSignedUrls(html) {
+            return String(html || "").replace(SIGNED_IMG_RE, "mynotes-file://$1");
+        }
+
+        // HTML chua ref -> signed URL de <img> hien thi duoc (cache trong RAM phien)
+        async function resolveContentImages(html) {
+            const text = String(html || "");
+            const ids = [...text.matchAll(FILE_REF_RE)].map(m => m[1]);
+            if (ids.length === 0) return text;
+            const uniq = [...new Set(ids)];
+            const need = uniq.filter(id => {
+                const c = signCache.get(id);
+                return !c || c.expMs < Date.now() + 60000;
+            }).slice(0, 100);
+            if (need.length) {
+                try {
+                    const res = await apiFetch("/files/sign", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ fileIds: need })
+                    });
+                    if (res && res.ok) {
+                        const data = await res.json();
+                        const urls = data && data.urls ? data.urls : {};
+                        const expMs = Date.now() + 7 * 24 * 3600 * 1000 - 60000;
+                        for (const id of need) {
+                            if (urls[id]) signCache.set(id, { url: urls[id], expMs });
+                        }
+                    }
+                } catch (e) { /* offline: giu nguyen ref, lan sau thu lai */ }
+            }
+            return text.replace(FILE_REF_RE, (m, id) => {
+                const c = signCache.get(id);
+                return c ? c.url : m;
+            });
+        }
+
+        // Nen anh phia client: canh lon nhat 1600px, WebP q0.82 (fallback JPEG)
+        async function fileToUploadBlob(file) {
+            if (file.type === "image/gif" && file.size <= 5 * 1024 * 1024) return file;
+            let bmp = null;
+            try { bmp = await createImageBitmap(file); } catch (e) { /* fallback upload raw */ }
+            if (!bmp) return file;
+            const MAX = 1600;
+            const scale = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+            const w = Math.max(1, Math.round(bmp.width * scale));
+            const h = Math.max(1, Math.round(bmp.height * scale));
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            cv.getContext("2d").drawImage(bmp, 0, 0, w, h);
+            let blob = await new Promise(r => cv.toBlob(r, "image/webp", 0.82));
+            if (!blob || blob.type !== "image/webp") {
+                blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.82));
+            }
+            if (!blob) return file;
+            if (blob.size > 5 * 1024 * 1024) {
+                blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.7));
+            }
+            const name = (file.name || "image").replace(/\.\w+$/, "") + "." + (blob.type === "image/webp" ? "webp" : "jpg");
+            return new File([blob], name, { type: blob.type });
+        }
+
+        // Custom Upload Adapter cho CKEditor 5 (paste/drop/chon file)
+        class MyUploadAdapter {
+            constructor(loader) { this.loader = loader; }
+            upload() {
+                return this.loader.file.then(async (file) => {
+                    setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang tải ảnh lên...`);
+                    try {
+                        const blob = await fileToUploadBlob(file);
+                        const fd = new FormData();
+                        fd.append("file", blob, file.name || "image");
+                        const res = await apiFetch("/upload", { method: "POST", body: fd });
+                        if (!res) throw new Error("Phiên đăng nhập hết hạn.");
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.ok || !data.signedUrl) {
+                            throw new Error((data && data.error) || `Upload thất bại (${res.status})`);
+                        }
+                        // Nhac nho: anh dinh kem tren Drive chua ma hoa E2EE voi note V2
+                        const note = notes.find(n => n.id === currentNoteId);
+                        if (note && note.isEncrypted) {
+                            setSaveStatus(`<i class="bi bi-exclamation-triangle text-warning me-1"></i> Ảnh đã tải lên — lưu ý: file ảnh trên Drive hiện chưa mã hóa E2EE`);
+                        }
+                        return { default: data.signedUrl };
+                    } finally {
+                        // status se duoc cap nhat lai boi luong save binh thuong
+                    }
+                });
+            }
+            abort() { /* khong ho tro huy upload */ }
+        }
+
+        function MyUploadAdapterPlugin(editor) {
+            editor.plugins.get("FileRepository").createUploadAdapter = (loader) => new MyUploadAdapter(loader);
+        }
 
         // ---------- TU KHOA DINH KY + AN TOAN ----------
         // 10 phut khong tuong tac tren note dang mo -> xoa session

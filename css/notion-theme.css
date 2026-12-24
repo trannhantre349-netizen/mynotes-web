@@ -1393,3 +1393,15 @@ div[class*="cover-wrapper"] img {
 
 /* Link noi bo trong editor */
 .ck-content a { color: #2ed890 !important; text-decoration: underline; }
+
+/* --- Che do Tap trung / Doc (Focus Mode) --- */
+body.focus-mode .notion-sidebar,
+body.focus-mode .notion-window-bar {
+    display: none !important;
+}
+body.focus-mode .notion-app {
+    height: calc(100vh - env(safe-area-inset-top, 0px)) !important;
+}
+body.focus-mode .notion-editor-scroll {
+    padding-top: calc(18px + env(safe-area-inset-top, 0px));
+}

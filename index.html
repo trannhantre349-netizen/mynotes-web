@@ -111,6 +111,9 @@
             <span class="small text-secondary d-none d-md-inline" id="headerUserLabel">
                 <i class="bi bi-person-circle text-success me-1"></i>TNhan
             </span>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;height:26px;" onclick="toggleFocusMode()" title="Chế độ Tập trung / Đọc (Esc để thoát)">
+                <i class="bi bi-arrows-angle-expand"></i>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;height:26px;" onclick="logout()" title="Đăng xuất">
                 <i class="bi bi-box-arrow-right me-1"></i>Thoát
             </button>
@@ -168,6 +171,9 @@
                    class="sidebar-nav-pill text-decoration-none">
                     <span><i class="bi bi-controller text-success me-2"></i>Học làm IT</span>
                     <i class="bi bi-box-arrow-up-right" style="font-size:0.72rem;"></i>
+                </a>
+                <a href="#" class="sidebar-nav-pill text-decoration-none" onclick="openDiagnostics(); return false;">
+                    <span><i class="bi bi-heart-pulse text-info me-2"></i>Chẩn đoán hệ thống</span>
                 </a>
             </div>
         </aside>
@@ -241,6 +247,11 @@
                     <div id="trashCleanupBanner" class="alert alert-warning py-2 px-3 small d-flex align-items-center justify-content-between mb-3" style="display:none !important;">
                         <span><i class="bi bi-trash3 me-1"></i><span id="trashCleanupText"></span></span>
                         <button type="button" class="btn btn-sm btn-warning py-0 px-2 fw-semibold" onclick="cleanupOldTrash()">Dọn ngay</button>
+                    </div>
+
+                    <div id="exportReminderBanner" class="alert alert-info py-2 px-3 small d-flex align-items-center justify-content-between mb-3" style="display:none !important;">
+                        <span><i class="bi bi-box-arrow-up me-1"></i><span id="exportReminderText"></span></span>
+                        <button type="button" class="btn btn-sm btn-info py-0 px-2 fw-semibold" onclick="exportAllJson()">Xuất ngay</button>
                     </div>
 
                     <div class="row g-3 mb-4">
@@ -554,8 +565,54 @@
         </div>
     </div>
 
+    <!-- MODAL CHẨN ĐOÁN HỆ THỐNG & BACKUP/RESTORE -->
+    <div class="modal fade" id="diagModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bamboo-modal-content">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-heart-pulse text-success me-2"></i>Trạng thái hệ thống & Chẩn đoán</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="diagModalBody" style="max-height:65vh;overflow-y:auto;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL XÁC NHẬN IMPORT JSON -->
+    <div class="modal fade" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bamboo-modal-content">
+                <div class="modal-header border-secondary border-opacity-25">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-box-arrow-in-down text-info me-2"></i>Nhập dữ liệu từ file JSON</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="importModalBody"></div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-sm btn-info text-dark fw-semibold" onclick="confirmImport('merge')">Gộp (ưu tiên bản mới hơn)</button>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="confirmImport('copy')">Tạo bản sao khi trùng ID</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="handleImportFile(this)" />
+
+    <!-- HỘP THOẠI PHÍM TẮT (Focus Mode) -->
+    <div id="focusHelpBox" style="display:none;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));background:#0c1411;border:1px solid #1f332a;border-radius:12px;padding:14px 16px;font-size:.8rem;color:#cfe3da;z-index:1050;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:290px;line-height:1.7;">
+        <div class="fw-bold text-white mb-1"><i class="bi bi-keyboard me-1 text-success"></i>Phím tắt</div>
+        <div><kbd>Ctrl K</kbd> Tìm kiếm</div>
+        <div><kbd>Ctrl S</kbd> Lưu + snapshot</div>
+        <div><kbd>Alt N</kbd> Ghi chú mới</div>
+        <div><kbd>Ctrl ⇧ L</kbd> Khóa ngay PIN</div>
+        <div><kbd>Ctrl \</kbd> Thu gọn sidebar</div>
+        <div><kbd>Esc</kbd> Đóng / thoát Focus</div>
+        <div><kbd>?</kbd> Bảng này</div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/super-build/ckeditor.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 
     <script>
         const API_BASE = "https://mynotes-api.trannhantre349.workers.dev";
@@ -903,7 +960,7 @@
 
         function stripHtml(html) {
             const tmp = document.createElement("div");
-            tmp.innerHTML = html || "";
+            tmp.innerHTML = sanitizeHtml(html); // loc XSS truoc khi parse
             return (tmp.textContent || tmp.innerText || "").trim();
         }
 
@@ -1028,11 +1085,41 @@
             });
         }
 
+        // ---------- CHONG XSS: DOMPurify (fallback regex neu CDN loi) ----------
+        const PURIFY_ALLOWED_TAGS = [
+            "p", "br", "h1", "h2", "h3", "h4", "ul", "ol", "li",
+            "table", "thead", "tbody", "tr", "td", "th",
+            "pre", "code", "blockquote", "img", "a", "strong", "em",
+            "u", "s", "span", "hr", "figure", "figcaption"
+        ];
+        function sanitizeHtml(html) {
+            const src = String(html || "");
+            if (window.DOMPurify && DOMPurify.sanitize) {
+                const out = DOMPurify.sanitize(src, {
+                    ALLOWED_TAGS: PURIFY_ALLOWED_TAGS,
+                    ALLOWED_ATTR: ["href", "src", "alt", "title", "class", "colspan", "rowspan",
+                                   "start", "reversed", "width", "height", "style"],
+                    // Giu https/mailto/tel/data:image (anh base64 cu), link tuong doi (#note:, /uploads/), ref mynotes-file://
+                    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|mynotes-file|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i
+                });
+                // data: chi cho phep trong <img src> (anh base64 cu), chan trong <a href>
+                return out.replace(/href\s*=\s*(["'])data:[^"']*\1/gi, 'href="#"');
+            }
+            // Fallback toi gian khi CDN DOMPurify khong tai duoc
+            return src
+                .replace(/<script[\s\S]*?<\/script\s*>/gi, "")
+                .replace(/<script[^>]*\/?>/gi, "")
+                .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+                .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"')
+                .replace(/(href|src)\s*=\s*javascript:[^\s>]*/gi, '$1="#"');
+        }
+
         function setEditorHtml(html) {
             isSettingEditorData = true;
+            const safe = sanitizeHtml(html); // loc XSS truoc khi nap vao editor/DOM
             try {
-                if (editorInstance) editorInstance.setData(html || "");
-                else document.getElementById("notionEditorContainer").innerHTML = html || "";
+                if (editorInstance) editorInstance.setData(safe || "");
+                else document.getElementById("notionEditorContainer").innerHTML = safe || "";
             } finally {
                 isSettingEditorData = false;
             }
@@ -1705,6 +1792,21 @@
                     banner.style.setProperty("display", "flex", "important");
                 } else {
                     banner.style.setProperty("display", "none", "important");
+                }
+            }
+
+            // Banner nhac export dinh ky (.json toan bo) neu da > 30 ngay
+            const expBanner = document.getElementById("exportReminderBanner");
+            if (expBanner) {
+                const lastExport = Number(localStorage.getItem(LAST_EXPORT_KEY) || 0);
+                const days = lastExport ? (Date.now() - lastExport) / 86400000 : Infinity;
+                if (days > 30) {
+                    document.getElementById("exportReminderText").textContent = lastExport
+                        ? `Đã ${Math.floor(days)} ngày chưa Export toàn bộ (.json) — nên xuất định kỳ để dự phòng.`
+                        : `Chưa từng Export toàn bộ dữ liệu (.json) — nên xuất định kỳ để dự phòng.`;
+                    expBanner.style.setProperty("display", "flex", "important");
+                } else {
+                    expBanner.style.setProperty("display", "none", "important");
                 }
             }
 
@@ -2876,14 +2978,348 @@
             }
         });
 
+        // ---------- CHE DO TAP TRUNG / DOC ----------
+        function toggleFocusMode(force) {
+            const on = (force !== undefined) ? force : !document.body.classList.contains("focus-mode");
+            document.body.classList.toggle("focus-mode", on);
+            const help = document.getElementById("focusHelpBox");
+            if (help) help.style.display = "none";
+            setSaveStatus(on
+                ? `<i class="bi bi-arrows-angle-expand text-success me-1"></i> Chế độ Tập trung — nhấn Esc hoặc nút trên thanh cửa sổ để thoát`
+                : `<i class="bi bi-check2 me-1"></i> Đã thoát chế độ Tập trung.`);
+        }
+
+        function toggleFocusHelp() {
+            const b = document.getElementById("focusHelpBox");
+            if (!b) return;
+            b.style.display = (b.style.display === "none" || !b.style.display) ? "block" : "none";
+        }
+
+        // ---------- XUAT / NHAP TOAN BO DU LIEU (.json) ----------
+        const LAST_EXPORT_KEY = "mynotes_lastExportAt";
+
+        async function exportAllJson() {
+            setSaveStatus(`<span class="spinner-border spinner-border-sm text-success"></span> Đang xuất toàn bộ dữ liệu...`);
+            try {
+                const payload = await buildSavePayload(false); // wire-format: V2 van la ciphertext
+                const store = {
+                    app: "mynotes",
+                    schemaVersion: 2,
+                    exportedAt: new Date().toISOString(),
+                    rev: saveState.currentRev,
+                    scratchpad: payload.scratchpad,
+                    notes: payload.notes
+                };
+                const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+                const a = document.createElement("a");
+                const d = new Date();
+                const p = n => String(n).padStart(2, "0");
+                a.href = URL.createObjectURL(blob);
+                a.download = `mynotes-full-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                localStorage.setItem(LAST_EXPORT_KEY, String(Date.now()));
+                const banner = document.getElementById("exportReminderBanner");
+                if (banner) banner.style.display = "none";
+                setSaveStatus(`<i class="bi bi-check2-circle text-success me-1"></i> Đã xuất mynotes-full-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`);
+            } catch (e) {
+                setSaveStatus(`<i class="bi bi-exclamation-triangle text-danger me-1"></i> Xuất thất bại: ${escapeHtml(e.message)}`);
+            }
+        }
+
+        function pickImportFile() {
+            document.getElementById("importJsonInput").click();
+        }
+
+        function noteTsValue(n) {
+            const t = Date.parse(n && (n.updatedAtIso || n.updatedAt) || "");
+            return isNaN(t) ? 0 : t;
+        }
+
+        async function handleImportFile(input) {
+            const file = input.files && input.files[0];
+            input.value = "";
+            if (!file) return;
+            let data;
+            try { data = JSON.parse(await file.text()); }
+            catch (e) { alert("File không phải JSON hợp lệ."); return; }
+            const arr = Array.isArray(data) ? data : (data && Array.isArray(data.notes) ? data.notes : null);
+            if (!arr) { alert("File không chứa danh sách notes hợp lệ."); return; }
+            const seenIds = new Set();
+            const incoming = arr.map(normalizeNote).filter(n => {
+                if (!n || !n.id) return false;
+                if (seenIds.has(n.id)) n.id = n.id + "-" + Math.random().toString(36).slice(2, 6); // tranh trung id khi file thieu id
+                seenIds.add(n.id);
+                return true;
+            });
+            if (incoming.length === 0) { alert("Không có ghi chú nào hợp lệ trong file."); return; }
+
+            const existingIds = new Set(notes.map(n => String(n.id)));
+            const dup = incoming.filter(n => existingIds.has(String(n.id)));
+            const fresh = incoming.filter(n => !existingIds.has(String(n.id)));
+            let willReplace = 0;
+            for (const n of dup) {
+                const cur = notes.find(x => String(x.id) === String(n.id));
+                if (cur && noteTsValue(n) > noteTsValue(cur)) willReplace++;
+            }
+
+            window.__pendingImport = { incoming };
+            document.getElementById("importModalBody").innerHTML = `
+                <p class="small text-secondary mb-2">File <b class="text-white">${escapeHtml(file.name)}</b> chứa <b class="text-white">${incoming.length}</b> ghi chú:</p>
+                <ul class="small text-secondary mb-3">
+                    <li><span class="text-success">${fresh.length}</span> ghi chú mới (sẽ được thêm)</li>
+                    <li><span class="text-warning">${dup.length}</span> trùng ID với ghi chú hiện có
+                        ${willReplace ? `(<span class="text-info">${willReplace}</span> bản import mới hơn sẽ ghi đè khi chọn Gộp)` : ""}</li>
+                </ul>
+                <p class="small text-secondary mb-0">Chọn cách xử lý:</p>`;
+            new bootstrap.Modal(document.getElementById("importModal")).show();
+        }
+
+        function confirmImport(mode) {
+            const pi = window.__pendingImport;
+            if (!pi) return;
+            window.__pendingImport = null;
+            bootstrap.Modal.getInstance(document.getElementById("importModal"))?.hide();
+
+            let added = 0, merged = 0, copied = 0;
+            for (const n of pi.incoming) {
+                const idx = notes.findIndex(x => String(x.id) === String(n.id));
+                if (mode === "copy") {
+                    if (idx >= 0) {
+                        const c = JSON.parse(JSON.stringify(n)); // giu nguyen ciphertext V2
+                        c.id = "imp-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+                        c.title = (c.title || "Untitled") + " (bản sao)";
+                        notes.push(normalizeNote(c));
+                        copied++;
+                    } else {
+                        notes.push(n);
+                        added++;
+                    }
+                } else {
+                    if (idx < 0) { notes.push(n); added++; }
+                    else if (noteTsValue(n) > noteTsValue(notes[idx])) { notes[idx] = n; merged++; }
+                }
+            }
+            renderSidebar();
+            if (isHomeView) renderHomeDashboard();
+            saveAllToDrive(false);
+            setSaveStatus(`<i class="bi bi-check2-circle text-success me-1"></i> Đã nhập: ${added} mới, ${merged} ghi đè, ${copied} bản sao.`);
+        }
+
+        // ---------- CHAN DOAN HE THONG & BACKUP/RESTORE ----------
+        async function openDiagnostics() {
+            const body = document.getElementById("diagModalBody");
+            body.innerHTML = `<div class="text-secondary small py-4 text-center"><span class="spinner-border spinner-border-sm me-2"></span>Đang thu thập thông tin chẩn đoán...</div>`;
+            new bootstrap.Modal(document.getElementById("diagModal")).show();
+            renderDiagnostics(body);
+        }
+
+        function diagRow(label, valueHtml) {
+            return `<div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="border-color:#1a2722 !important;font-size:.82rem;">
+                <span class="text-secondary">${label}</span><span class="text-light text-end">${valueHtml}</span></div>`;
+        }
+
+        async function renderDiagnostics(body) {
+            // --- thong tin co ban (dong bo) ---
+            let cacheName = "(không phát hiện)";
+            try {
+                const keys = await caches.keys();
+                const m = keys.filter(k => k.startsWith("mynotes-shell-"));
+                if (m.length) cacheName = m.join(", ");
+            } catch (e) { /* Cache API khong kha dung */ }
+
+            let payloadBytes = 0;
+            try { payloadBytes = new Blob([JSON.stringify(buildSavePayloadSync())]).size; } catch (e) {}
+            const sizeMB = payloadBytes / 1048576;
+            const sizeColor = sizeMB > 6 ? "#f87171" : (sizeMB > 3 ? "#fbbf24" : "#34d399");
+
+            const remainMs = sessionExpMs - Date.now();
+            const remainText = !sessionExpMs ? "Không rõ"
+                : remainMs <= 0 ? `<span class="text-danger">Đã hết hạn</span>`
+                : remainMs < 3600000 ? `${Math.ceil(remainMs / 60000)} phút`
+                : `${Math.floor(remainMs / 3600000)} giờ ${Math.floor((remainMs % 3600000) / 60000)} phút`;
+
+            // ping /auth/me do do tre
+            let pingText = "—";
+            try {
+                const t0 = performance.now();
+                const r = await apiFetch("/auth/me", { method: "GET" });
+                pingText = (r && r.ok) ? `${Math.round(performance.now() - t0)} ms` : `lỗi HTTP ${r ? r.status : "mạng"}`;
+            } catch (e) { pingText = "mất mạng"; }
+
+            const swText = ("serviceWorker" in navigator)
+                ? (navigator.serviceWorker.controller ? `<span class="text-success">Đang điều khiển</span>` : `<span class="text-warning">Đã đăng ký, chờ kích hoạt</span>`)
+                : `<span class="text-secondary">Không hỗ trợ</span>`;
+
+            // --- backups + kiem ke anh (song song) ---
+            let backupsHtml = `<div class="text-secondary small py-2">Đang tải danh sách backup...</div>`;
+            let orphansHtml = "";
+            let previewBox = `<div id="diagBackupPreview" class="mt-2"></div>`;
+            try {
+                const [bRes, fRes] = await Promise.all([apiFetch("/backups"), apiFetch("/files/list")]);
+
+                const backups = (bRes && bRes.ok) ? ((await bRes.json()) || []) : [];
+                backupsHtml = backups.length ? backups.map(b => `
+                    <div class="d-flex align-items-center justify-content-between py-1 border-bottom" style="border-color:#1a2722 !important;font-size:.8rem;">
+                        <span class="text-light text-truncate me-2" title="${escapeHtml(b.name)}">${escapeHtml(b.name)}</span>
+                        <span class="d-flex gap-1 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size:.72rem;" onclick="previewBackup('${escapeHtml(b.id)}')">Xem trước</button>
+                            <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:.72rem;" onclick="restoreBackup('${escapeHtml(b.id)}','${escapeHtml(b.name)}')">Khôi phục</button>
+                        </span>
+                    </div>`).join("")
+                    : `<div class="text-secondary small py-2">Chưa có bản backup nào trên Drive.</div>`;
+
+                // Kiem ke anh mo coi: doi chieu fileId trong /files/list voi mynotes-file:// refs
+                const files = (fRes && fRes.ok) ? (((await fRes.json()) || {}).files || []) : [];
+                const used = new Set();
+                const collect = (html) => {
+                    for (const m of String(html || "").matchAll(/mynotes-file:\/\/([A-Za-z0-9_-]+)/g)) used.add(m[1]);
+                };
+                for (const n of notes) {
+                    if (n.isEncrypted && !unlockedSessions.has(n.id)) continue; // ciphertext khong doc duoc
+                    collect(getNoteContent(n));
+                    const h = getNoteHistory(n);
+                    (Array.isArray(h) ? h : []).forEach(x => collect(x && x.content));
+                }
+                const orphans = files.filter(f => !used.has(f.id));
+                orphansHtml = orphans.length ? `
+                    <div class="alert alert-warning py-2 px-3 small mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i><b>${orphans.length}</b> ảnh trong uploads/ không còn được ghi chú nào tham chiếu (có thể mồ côi — chỉ liệt kê, không tự xóa):
+                        <div class="mt-1 text-secondary" style="font-size:.75rem;">${orphans.slice(0, 10).map(f => escapeHtml(f.name || f.id)).join(" • ")}${orphans.length > 10 ? ` • …+${orphans.length - 10}` : ""}</div>
+                    </div>`
+                    : `<div class="text-secondary small">Không phát hiện ảnh mồ côi trong uploads/.</div>`;
+            } catch (e) {
+                backupsHtml = `<div class="text-danger small py-2">Không tải được dữ liệu Drive: ${escapeHtml(e.message)}</div>`;
+            }
+
+            body.innerHTML = `
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="p-2 rounded" style="background:#0c1411;border:1px solid #1a2722;">
+                            <div class="small fw-bold text-white mb-1"><i class="bi bi-info-circle me-1 text-success"></i>Phiên bản & Đồng bộ</div>
+                            ${diagRow("Cache Service Worker", `<span class="text-info">${escapeHtml(cacheName)}</span>`)}
+                            ${diagRow("rev notes.json", `<b>${saveState.currentRev}</b>`)}
+                            ${diagRow("Kích thước notes.json (ước tính)", `<b style="color:${sizeColor}">${sizeMB.toFixed(2)} MB</b> ${sizeMB > 6 ? "(quá lớn!)" : sizeMB > 3 ? "(cảnh báo)" : ""}`)}
+                            ${diagRow("Độ trễ /auth/me", pingText)}
+                            ${diagRow("Session Token còn lại", remainText)}
+                            ${diagRow("Kết nối", navigator.onLine ? `<span class="text-success">Online</span>` : `<span class="text-warning">Offline</span>`)}
+                            ${diagRow("Service Worker", swText)}
+                            ${diagRow("Thay đổi chờ đồng bộ", saveState.dirty ? `<span class="text-warning">Có (${saveState.isSaving ? "đang lưu..." : "chờ lưu"})</span>` : `<span class="text-success">Không</span>`)}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-2 rounded" style="background:#0c1411;border:1px solid #1a2722;">
+                            <div class="small fw-bold text-white mb-1"><i class="bi bi-database me-1 text-info"></i>Dữ liệu & Sao lưu</div>
+                            <div class="d-flex gap-2 my-2">
+                                <button type="button" class="btn btn-sm btn-outline-success flex-fill" onclick="exportAllJson()"><i class="bi bi-box-arrow-up me-1"></i>Xuất toàn bộ (.json)</button>
+                                <button type="button" class="btn btn-sm btn-outline-info flex-fill" onclick="pickImportFile()"><i class="bi bi-box-arrow-in-down me-1"></i>Nhập / Gộp (.json)</button>
+                            </div>
+                            <div class="small text-secondary mb-1">Backup trên Drive (tối đa 30):</div>
+                            <div style="max-height:180px;overflow-y:auto;">${backupsHtml}</div>
+                            ${previewBox}
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="small fw-bold text-white mb-1"><i class="bi bi-images me-1 text-warning"></i>Kiểm kê ảnh uploads/</div>
+                    ${orphansHtml}
+                </div>`;
+        }
+
+        async function previewBackup(id) {
+            const box = document.getElementById("diagBackupPreview");
+            if (!box) return;
+            box.innerHTML = `<div class="small text-secondary py-1"><span class="spinner-border spinner-border-sm"></span> Đang tải bản backup...</div>`;
+            try {
+                const res = await apiFetch("/backup?id=" + encodeURIComponent(id));
+                if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "mạng"));
+                const store = await res.json();
+                const bNotes = Array.isArray(store) ? store : (store.notes || []);
+                const locked = bNotes.filter(n => n && n.isEncrypted).length;
+                const withPin = bNotes.filter(n => n && (n.pinCode || n.isEncrypted)).length;
+                const sizeKB = (JSON.stringify(store).length / 1024).toFixed(1);
+                box.innerHTML = `
+                    <div class="p-2 rounded mt-1" style="background:#0c1411;border:1px solid #1f332a;font-size:.78rem;">
+                        <div class="text-white fw-semibold mb-1"><i class="bi bi-eye me-1 text-info"></i>Xem trước backup</div>
+                        <div class="text-secondary">rev: <b class="text-light">${store.rev !== undefined ? store.rev : "?"}</b> • ${bNotes.length} ghi chú (${locked} mã hóa V2, ${withPin} có PIN) • ~${sizeKB} KB • xuất lúc ${escapeHtml(store.updatedAt || "?")}</div>
+                        <div class="text-secondary">Hiện tại: <b class="text-light">${notes.length}</b> ghi chú, rev <b class="text-light">${saveState.currentRev}</b></div>
+                    </div>`;
+            } catch (e) {
+                box.innerHTML = `<div class="small text-danger py-1">Không tải được backup: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        async function restoreBackup(id, name) {
+            if (!confirm(`Khôi phục bản backup "${name}"?\n\nDữ liệu hiện tại sẽ được Worker tự backup thêm 1 lần (forceBackup) nên bạn vẫn quay lại được nếu khôi phục nhầm.`)) return;
+            try {
+                const res = await apiFetch("/backup?id=" + encodeURIComponent(id));
+                if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "mạng"));
+                const store = await res.json();
+                const bNotes = Array.isArray(store) ? store : (store.notes || []);
+                const payload = {
+                    baseRev: saveState.currentRev,
+                    notes: bNotes,
+                    force: true
+                };
+                if (store && store.scratchpad) payload.scratchpad = store.scratchpad;
+                const r = await apiFetch("/notes?forceBackup=1", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const d = await r.json().catch(() => ({}));
+                if (r && r.ok) {
+                    setSaveStatus(`<i class="bi bi-check2-circle text-success me-1"></i> Đã khôi phục backup — đang tải lại...`);
+                    setTimeout(() => location.reload(), 800);
+                } else {
+                    alert("Khôi phục thất bại: " + ((d && d.error) || (r ? r.status : "mất mạng")));
+                }
+            } catch (e) {
+                alert("Khôi phục thất bại: " + e.message);
+            }
+        }
+
+        // ---------- PHIM TAT NGAN SUAT ----------
         document.addEventListener("keydown", e => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+            const tag = (e.target && e.target.tagName) || "";
+            const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || !!(e.target && e.target.isContentEditable);
+            const key = (e.key || "").toLowerCase();
+
+            if ((e.ctrlKey || e.metaKey) && key === "s") {
                 e.preventDefault();
                 saveAllToDrive(true);
+                return;
             }
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+            if ((e.ctrlKey || e.metaKey) && key === "k") {
                 e.preventDefault();
                 openCmdPalette();
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && key === "l") {
+                e.preventDefault();
+                lockAllSessions();
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+                e.preventDefault();
+                toggleSidebar();
+                return;
+            }
+            if (e.altKey && !e.ctrlKey && !e.metaKey && key === "n" && !typing) {
+                e.preventDefault();
+                createNewNote();
+                return;
+            }
+            if (e.key === "Escape") {
+                const openModal = document.querySelector(".modal.show");
+                if (openModal) bootstrap.Modal.getInstance(openModal)?.hide();
+                if (document.body.classList.contains("focus-mode")) toggleFocusMode(false);
+                const help = document.getElementById("focusHelpBox");
+                if (help) help.style.display = "none";
+                return;
+            }
+            if (key === "?" && !typing) {
+                toggleFocusHelp();
             }
         });
 

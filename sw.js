@@ -2,7 +2,7 @@
 // My Notes Service Worker — App Shell offline + PWA
 // Chi cache static cung origin + CDN; API Worker luon Network Only.
 // ============================================================
-const CACHE_NAME = "mynotes-shell-v8";
+const CACHE_NAME = "mynotes-shell-v10";
 const API_ORIGIN = "https://mynotes-api.trannhantre349.workers.dev";
 
 // App Shell toi thieu — KHONG pre-cache it-ccna/ hay uploads/
@@ -16,6 +16,8 @@ const PRECACHE_URLS = [
   "icons/icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "vendor/ckeditor/ckeditor.js",
+  "vendor/ckeditor/ckeditor.css",
 ];
 
 self.addEventListener("install", (event) => {

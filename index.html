@@ -612,7 +612,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/super-build/ckeditor.js"></script>
+    <link rel="stylesheet" href="/vendor/ckeditor/ckeditor.css">
+    <script src="/vendor/ckeditor/ckeditor.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 
     <script>
@@ -655,6 +656,7 @@
         let navActive = "home";      // 'home' | 'all' | 'trash' — muc sidebar dang sang
         let allListOpen = true;      // trang thai xổ/thu gon danh sach "Tất cả ghi chú"
         let sidebarSearchDirty = false; // user da chu dong go tim kiem (phan biet autofill)
+        let extPages = [];             // WORKSPACE PAGES: dong bo qua notes.json (extPages)
         let unlockedIds = new Set();
         let editorInstance = null;
         let isSettingEditorData = false;
@@ -889,6 +891,7 @@
                         updatedAt: saveState.scratchpadStamp || null
                     },
                     notes: notesWire,
+                    extPages: extPages,
                     savedAt: new Date().toISOString(),
                     isDirty: Boolean(saveState.dirty || saveState.isSaving || pendingSave)
                 });
@@ -907,7 +910,8 @@
                     rev: typeof snap.rev === "number" ? snap.rev : 0,
                     updatedAt: snap.savedAt || null,
                     scratchpad: snap.scratchpad && typeof snap.scratchpad === "object" ? snap.scratchpad : { text: "", updatedAt: null },
-                    notes: snap.notes
+                    notes: snap.notes,
+                    extPages: Array.isArray(snap.extPages) ? snap.extPages : undefined
                 };
                 applyServerStore(store);
                 saveState.currentRev = store.rev;
@@ -1041,13 +1045,26 @@
 
         async function initEditor() {
             const container = document.getElementById("notionEditorContainer");
-            if (window.ClassicEditor) {
+            const ck = window.CKEDITOR;
+            if (ck && ck.ClassicEditor) {
                 try {
-                    editorInstance = await ClassicEditor.create(container, {
-                        removePlugins: [
-                            "CaseChange", "ExportPdf", "ExportWord", "ImportWord",
-                            "ListProperties", "Pagination", "PasteFromOfficeEnhanced",
-                            "RealTimeCollaborativeComments", "Template", "TrackChanges", "RevisionHistory"
+                    editorInstance = await ck.ClassicEditor.create(container, {
+                        licenseKey: "GPL",
+                        plugins: [
+                            ck.Essentials, ck.Paragraph,
+                            ck.Bold, ck.Italic, ck.Underline, ck.Strikethrough, ck.Code,
+                            ck.Subscript, ck.Superscript, ck.Font, ck.Highlight,
+                            ck.Heading, ck.BlockQuote, ck.CodeBlock, ck.HorizontalLine,
+                            ck.Link, ck.LinkImage,
+                            ck.List, ck.TodoList, ck.ListProperties, ck.Indent, ck.IndentBlock, ck.Alignment,
+                            ck.Table, ck.TableToolbar, ck.TableProperties, ck.TableCellProperties, ck.TableColumnResize,
+                            ck.Image, ck.ImageInsert, ck.ImageInsertViaUrl, ck.ImageUpload,
+                            ck.ImageToolbar, ck.ImageStyle, ck.ImageResize, ck.ImageCaption, ck.ImageTextAlternative,
+                            ck.Autoformat, ck.PasteFromOffice, ck.PastePlainText,
+                            ck.RemoveFormat, ck.FindAndReplace, ck.SpecialCharacters,
+                            ck.SelectAll, ck.Clipboard, ck.Enter, ck.Typing, ck.Undo,
+                            ck.Widget, ck.GeneralHtmlSupport, ck.TextTransformation, ck.WordCount,
+                            MyUploadAdapterPlugin
                         ],
                         codeBlock: {
                             languages: [
@@ -1064,7 +1081,6 @@
                             ],
                             defaultLanguage: "plaintext"
                         },
-                        extraPlugins: [MyUploadAdapterPlugin],
                         image: {
                             resizeUnit: "%",
                             resizeOptions: [
@@ -1079,6 +1095,9 @@
                                 "toggleImageCaption", "imageTextAlternative"
                             ],
                             insert: { type: "block" }
+                        },
+                        htmlSupport: {
+                            allow: [{ name: /^.*$/, styles: true, attributes: true, classes: true }]
                         },
                         toolbar: [
                             "heading", "|",
@@ -1209,6 +1228,25 @@
             document.getElementById("scratchpadInput").value = spText;
             localStorage.setItem(SCRATCH_KEY, spText);
             saveState.scratchpadStamp = sp && typeof sp.updatedAt === "string" ? sp.updatedAt : null;
+
+            // ---------- extPages (WORKSPACE PAGES) ----------
+            // Server co extPages (mang, ke ca rong) -> uu tien server.
+            // Server chua co -> migrate tu localStorage 1 lan (scheduleAutoSave day len Drive).
+            const srvPages = store && Array.isArray(store.extPages) ? normalizeExtPages(store.extPages) : null;
+            if (srvPages !== null) {
+                extPages = srvPages;
+                cacheExtPagesLocal();
+            } else {
+                const local = readLocalExtPages();
+                if (local && local.length && !localStorage.getItem("mynotes_extPages_push")) {
+                    extPages = local;
+                    localStorage.setItem("mynotes_extPages_push", "1");
+                    scheduleAutoSave(); // migrate: day extPages len Drive 1 lan
+                } else if (!extPages.length) {
+                    extPages = local || EXT_PAGES_SEED.slice();
+                }
+            }
+            renderSidebar();
         }
 
         async function loadNotesFromDrive(hasCache = false) {
@@ -1283,7 +1321,8 @@
                     text: spText,
                     updatedAt: saveState.scratchpadStamp || null
                 },
-                notes: notes
+                notes: notes,
+                extPages: extPages
             };
         }
 
@@ -1298,7 +1337,8 @@
                     text: spText,
                     updatedAt: saveState.scratchpadStamp || null
                 },
-                notes: wireNotes
+                notes: wireNotes,
+                extPages: extPages
             };
             if (force) payload.force = true;
             return payload;
@@ -1802,8 +1842,8 @@
 
             const favs = filtered.filter(n => n.pinned);
             const regular = filtered.filter(n => !n.pinned);
-            const extPages = getExtPages().filter(p =>
-                !kw || `${p.title} ${p.desc || ""} ${p.url}`.toLowerCase().includes(kw));
+            const extPagesFiltered = extPages.filter(p =>
+                !kw || `${p.name || p.title || ""} ${p.desc || ""} ${p.url}`.toLowerCase().includes(kw));
 
             let html = "";
             if (favs.length > 0) {
@@ -1811,10 +1851,10 @@
             }
             html += `<div class="section-label d-flex justify-content-between align-items-center">WORKSPACE PAGES
                 <button type="button" class="btn btn-sm btn-link p-0 text-success text-decoration-none" style="font-size:0.7rem;font-weight:600;" onclick="addExtPage()">+ Thêm page</button></div>`;
-            html += extPages.map(extPageRow).join("");
+            html += extPagesFiltered.map(extPageRow).join("");
             if (regular.length > 0) {
                 html += regular.map(n => renderSidebarRow(n)).join("");
-            } else if (extPages.length === 0) {
+            } else if (extPagesFiltered.length === 0) {
                 // Chi bao trong khi thuc su khong co gi (da xoa bo loc)
                 html += kw
                     ? `<div class="small text-secondary px-2 py-2">Không có kết quả phù hợp bộ lọc "${escapeHtml(kw)}".</div>`
@@ -1823,29 +1863,52 @@
             container.innerHTML = html;
         }
 
-        // ---------- TRANG WEB NGOAI (GitHub Pages) — luu localStorage ----------
+        // ---------- TRANG WEB NGOAI (GitHub Pages) — dong bo notes.json.extPages ----------
+        // Nguon su that: bien `extPages` trong RAM -> POST /notes (worker giu field top-level).
+        // localStorage chi la cache offline/hien thi truoc khi server tra ve.
         const EXT_PAGES_KEY = "mynotes_ext_pages_v1";
         const EXT_PAGES_SEED = [{
             id: "xp-hoclamit",
-            title: "Học Làm IT",
+            name: "Học Làm IT",
             url: "https://trannhantre349-netizen.github.io/Tnhan-hoc-lam-it/",
             desc: "Game RPG học IT/CCNA 8 khu vực"
         }];
 
-        function getExtPages() {
-            try {
-                const raw = localStorage.getItem(EXT_PAGES_KEY);
-                if (raw === null) {
-                    localStorage.setItem(EXT_PAGES_KEY, JSON.stringify(EXT_PAGES_SEED));
-                    return EXT_PAGES_SEED.slice();
-                }
-                const a = JSON.parse(raw);
-                return Array.isArray(a) ? a : [];
-            } catch (e) { return EXT_PAGES_SEED.slice(); }
+        // Chuan hoa 1 phan tu extPage: { id, name, url, desc, icon? } (chap nhan ca 'title' cu)
+        function normalizeExtPage(p) {
+            if (!p || typeof p !== "object") return null;
+            const url = String(p.url || "").trim();
+            if (!/^https?:\/\//i.test(url)) return null;
+            return {
+                id: String(p.id || ("xp-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+                name: String(p.name || p.title || "").trim() || "Trang web",
+                url: url,
+                desc: String(p.desc || "").trim(),
+                icon: p.icon ? String(p.icon) : ""
+            };
         }
 
-        function saveExtPages(list) {
-            try { localStorage.setItem(EXT_PAGES_KEY, JSON.stringify(list)); } catch (e) {}
+        function normalizeExtPages(list) {
+            if (!Array.isArray(list)) return null;
+            return list.map(normalizeExtPage).filter(Boolean).slice(0, 200);
+        }
+
+        function readLocalExtPages() {
+            try {
+                const n = normalizeExtPages(JSON.parse(localStorage.getItem(EXT_PAGES_KEY) || "null"));
+                return n && n.length ? n : null;
+            } catch (e) { return null; }
+        }
+
+        // Ghi cache localStorage (hien thi nhanh + du phong khi server chua co extPages)
+        function cacheExtPagesLocal() {
+            try { localStorage.setItem(EXT_PAGES_KEY, JSON.stringify(extPages)); } catch (e) {}
+        }
+
+        // Moi thay doi extPages -> cap nhat state + cache local + len lich luu Drive + IDB
+        function persistExtPages() {
+            cacheExtPagesLocal();
+            scheduleAutoSave();
         }
 
         function addExtPage() {
@@ -1854,24 +1917,26 @@
             let u = urlRaw.trim();
             if (!/^https?:\/\//i.test(u)) u = "https://" + u;
             try { new URL(u); } catch (e) { alert("URL không hợp lệ."); return; }
-            let title = (prompt("Tên hiển thị (để trống = tự lấy từ URL):", "") || "").trim();
-            if (!title) {
+            let name = (prompt("Tên hiển thị (để trống = tự lấy từ URL):", "") || "").trim();
+            if (!name) {
                 try {
                     const seg = new URL(u).pathname.split("/").filter(Boolean);
-                    title = seg.length ? decodeURIComponent(seg[seg.length - 1]) : new URL(u).hostname;
-                } catch (e) { title = "Trang web"; }
-                title = title.replace(/[-_]+/g, " ").trim() || "Trang web";
+                    name = seg.length ? decodeURIComponent(seg[seg.length - 1]) : new URL(u).hostname;
+                } catch (e) { name = "Trang web"; }
+                name = name.replace(/[-_]+/g, " ").trim() || "Trang web";
             }
             const desc = (prompt("Mô tả ngắn (để trống = không hiển thị):", "") || "").trim();
-            const pages = getExtPages();
-            pages.unshift({ id: "xp-" + Date.now().toString(36), title, url: u, desc });
-            saveExtPages(pages);
+            const page = normalizeExtPage({ id: "xp-" + Date.now().toString(36), name, url: u, desc });
+            if (!page) return;
+            extPages.unshift(page);
+            persistExtPages();
             renderSidebar();
         }
 
         function removeExtPage(id, e) {
             if (e) { e.preventDefault(); e.stopPropagation(); }
-            saveExtPages(getExtPages().filter(p => p.id !== id));
+            extPages = extPages.filter(p => p.id !== id);
+            persistExtPages();
             renderSidebar();
         }
 
@@ -1881,7 +1946,7 @@
                     <span class="d-flex align-items-center gap-2 text-truncate me-1">
                         <i class="bi bi-box-arrow-up-right text-success flex-shrink-0"></i>
                         <span class="text-truncate">
-                            <span class="d-block text-light" style="font-size:0.84rem;">${escapeHtml(p.title)}</span>
+                            <span class="d-block text-light" style="font-size:0.84rem;">${escapeHtml(p.name || p.title || "")}</span>
                             ${p.desc ? `<span class="d-block text-secondary" style="font-size:0.68rem;">${escapeHtml(p.desc)}</span>` : ""}
                         </span>
                     </span>
@@ -3069,8 +3134,12 @@
             abort() { /* khong ho tro huy upload */ }
         }
 
-        function MyUploadAdapterPlugin(editor) {
-            editor.plugins.get("FileRepository").createUploadAdapter = (loader) => new MyUploadAdapter(loader);
+        class MyUploadAdapterPlugin {
+            static get pluginName() { return "MyNotesUploadAdapter"; }
+            static get requires() { return ["FileRepository"]; }
+            init() {
+                this.editor.plugins.get("FileRepository").createUploadAdapter = (loader) => new MyUploadAdapter(loader);
+            }
         }
 
         // ---------- TU KHOA DINH KY + AN TOAN ----------

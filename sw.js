@@ -2,7 +2,7 @@
 // My Notes Service Worker — App Shell offline + PWA
 // Chi cache static cung origin + CDN; API Worker luon Network Only.
 // ============================================================
-const CACHE_NAME = "mynotes-shell-v12";
+const CACHE_NAME = "mynotes-shell-v13";
 const API_ORIGIN = "https://mynotes-api.trannhantre349.workers.dev";
 
 // App Shell toi thieu — KHONG pre-cache it-ccna/ hay uploads/
@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   "index.html",
   "login.html",
   "css/notion-theme.css",
+  "js/purify.min.js",
   "favicon.ico",
   "manifest.webmanifest",
   "icons/icon.svg",

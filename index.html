@@ -1046,6 +1046,7 @@
         async function initEditor() {
             const container = document.getElementById("notionEditorContainer");
             const ck = window.CKEDITOR;
+            console.info("[MyNotes Editor] CKEDITOR global:", ck ? ("v" + (ck.CKEDITOR_VERSION || "?") + " ClassicEditor=" + typeof ck.ClassicEditor) : "UNDEFINED — vendor/ckeditor/ckeditor.js chưa tải được");
             if (ck && ck.ClassicEditor) {
                 try {
                     editorInstance = await ck.ClassicEditor.create(container, {
@@ -1107,6 +1108,8 @@
                             "undo", "redo"
                         ]
                     });
+                    window.__mynotesEditorMode = "ckeditor";
+                    console.info("[MyNotes Editor] CKEditor ACTIVE — plugins:", editorInstance.plugins.size, "| readOnly:", editorInstance.isReadOnly);
                     editorInstance.model.document.on("change:data", () => {
                         if (isSettingEditorData) return;
                         onEditorContentChanged(editorInstance.getData());
@@ -1115,15 +1118,20 @@
                     });
                     return;
                 } catch (e) {
-                    console.warn("CKEditor fallback:", e);
+                    window.__mynotesEditorMode = "fallback";
+                    console.warn("[MyNotes Editor] CKEditor create FAILED → dùng contentEditable fallback:", e);
                 }
+            } else {
+                window.__mynotesEditorMode = "fallback";
             }
-            container.contentEditable = "true";
-            container.style.minHeight = "420px";
-            container.style.outline = "none";
-            container.addEventListener("input", () => {
-                if (!isSettingEditorData) onEditorContentChanged(container.innerHTML);
-            });
+            if (!editorInstance) {
+                container.contentEditable = "true";
+                container.style.minHeight = "420px";
+                container.style.outline = "none";
+                container.addEventListener("input", () => {
+                    if (!isSettingEditorData) onEditorContentChanged(container.innerHTML);
+                });
+            }
         }
 
         // ---------- CHONG XSS: DOMPurify (fallback regex neu CDN loi) ----------

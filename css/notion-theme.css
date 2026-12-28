@@ -63,6 +63,23 @@ html, body {
     color: var(--bamboo-mint);
 }
 
+/* Nút "Khóa tất cả ghi chú PIN" trên Window Bar */
+.lock-all-btn {
+    font-size: 0.75rem;
+    height: 26px;
+    opacity: 0.45;
+    transition: opacity 0.15s, color 0.15s, border-color 0.15s;
+}
+.lock-all-btn.lock-all-active {
+    opacity: 1;
+    color: #f5c451 !important;
+    border-color: #f5c451 !important;
+}
+.lock-all-btn.lock-all-active:hover {
+    background-color: rgba(245, 196, 81, 0.12);
+    color: #ffd97a !important;
+}
+
 .notion-tabs-container {
     display: flex;
     align-items: center;

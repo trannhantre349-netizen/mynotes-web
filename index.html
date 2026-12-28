@@ -111,6 +111,9 @@
             <span class="small text-secondary d-none d-md-inline" id="headerUserLabel">
                 <i class="bi bi-person-circle text-success me-1"></i>TNhan
             </span>
+            <button type="button" id="btnLockAll" class="btn btn-sm btn-outline-warning py-0 px-2 lock-all-btn" onclick="lockAllSessions()" title="Không có ghi chú PIN nào đang mở">
+                <i class="bi bi-lock-fill"></i>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;height:26px;" onclick="toggleFocusMode()" title="Chế độ Tập trung / Đọc (Esc để thoát)">
                 <i class="bi bi-arrows-angle-expand"></i>
             </button>
@@ -682,6 +685,20 @@
         // Phiên giai ma CHI ton tai trong RAM — khong bao gio ghi PIN/CryptoKey/noi dung giai ma
         // xuong localStorage/sessionStorage/IndexedDB.
         const unlockedSessions = new Map(); // noteId -> { key, saltB64, iter, content, history, lastActiveAt }
+
+        // Dong bo nut "Khoa tat ca" tren Window Bar voi so phien PIN dang mo
+        function updateLockAllBtn() {
+            const btn = document.getElementById("btnLockAll");
+            if (!btn) return;
+            const n = unlockedSessions.size;
+            btn.classList.toggle("lock-all-active", n > 0);
+            btn.title = n > 0 ? `Khóa tất cả ${n} ghi chú PIN đang mở` : "Không có ghi chú PIN nào đang mở";
+        }
+        ["set", "delete", "clear"].forEach(m => {
+            const orig = unlockedSessions[m].bind(unlockedSessions);
+            unlockedSessions[m] = (...args) => { const r = orig(...args); updateLockAllBtn(); return r; };
+        });
+        updateLockAllBtn();
         const pinAttempts = new Map();      // noteId -> { fails, lockedUntil }
         const IDLE_LOCK_MS = 10 * 60 * 1000;
         const PIN_FAIL_DELAYS = [3000, 10000, 30000];
